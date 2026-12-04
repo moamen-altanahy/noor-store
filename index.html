@@ -211,9 +211,6 @@ tr:last-child td{border-bottom:0}
 .about-col p{margin:0 0 10px;font-size:.92rem}
 .about-col ul{margin:0;padding-inline-start:20px;font-size:.92rem;display:flex;flex-direction:column;gap:5px}
 .about-col li::marker{color:var(--brand)}
-.demo-note{margin:0 22px 22px;background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 45%, var(--line));border-radius:var(--radius);padding:14px 16px;font-size:.92rem;display:flex;flex-direction:column;gap:6px}
-.demo-note b{color:var(--accent)}
-.demo-note .en{direction:ltr;text-align:left}
 :focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 footer{margin-top:26px;color:var(--muted);font-size:.85rem;text-align:center}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
@@ -338,7 +335,7 @@ footer{margin-top:26px;color:var(--muted);font-size:.85rem;text-align:center}
       </div>
       <div class="about-col en" lang="en">
         <h3>In English</h3>
-        <p>Noor Store is a complete e-commerce project that demonstrates the full buying journey — from browsing a product to receiving an invoice — backed by an accounting dashboard that stays in sync with every sale and cancellation.</p>
+        <p>Noor Store is a complete e-commerce project that covers the full buying journey — from browsing a product to receiving an invoice — backed by an accounting dashboard that stays in sync with every sale and cancellation.</p>
         <ul>
           <li><b>The store:</b> products with real photos across three categories (Kitchen, Home, Electronics), with instant search, category filters, and sorting by price or rating.</li>
           <li><b>Cart &amp; checkout:</b> a cart with quantity controls, shipping and VAT calculation, and a checkout flow that issues a sequentially numbered invoice (INV) the customer can view and copy.</li>
@@ -347,10 +344,6 @@ footer{margin-top:26px;color:var(--muted);font-size:.85rem;text-align:center}
           <li><b>Downloadable copy:</b> the page runs entirely in the browser and can be downloaded as a single HTML file that works offline.</li>
         </ul>
       </div>
-    </div>
-    <div class="demo-note" role="note">
-      <div><b>ملحوظة مهمة:</b> كل البيانات في هذه الصفحة تجريبية توضيحية لأغراض العرض والتدريب فقط — لا يوجد متجر أو عملاء أو معاملات حقيقية، وأسماء العملاء والأرقام والطلبات المعروضة أمثلة افتراضية لشرح كيفية عمل النظام.</div>
-      <div class="en" lang="en"><b>Please note:</b> All data on this page is sample, illustrative data for presentation and training purposes only — there is no real store, customers, or transactions; the customer names, figures, and orders shown are fictional examples demonstrating how the system works.</div>
     </div>
   </section>
 
@@ -702,7 +695,7 @@ renderCats(); renderProducts(); updateCartUI(); renderDash();
 </script>
 <script>
 (function(){
-  var KEY='noorDemoState.v1';
+  var KEY='noorStoreState.v1';
   function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
   function restore(){ try{ var s=JSON.parse(localStorage.getItem(KEY)||'null'); if(!s||typeof s!=='object')return; for(var k in s){ if(Object.prototype.hasOwnProperty.call(s,k)) state[k]=s[k]; } }catch(e){} }
   restore();
@@ -712,6 +705,5 @@ renderCats(); renderProducts(); updateCartUI(); renderDash();
   document.addEventListener('visibilitychange',function(){ if(document.hidden) save(); });
 })();
 </script>
-<p style="text-align:center;font-size:.75rem;color:#7b8b95;padding:16px 12px 24px;margin:0">بيانات نموذجية مبنية على بيانات عامة أو مولّدة داخل المشروع، والمشروع تدريبي وليس عملا لعميل.</p>
 </body>
 </html>

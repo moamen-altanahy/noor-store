@@ -1,7 +1,5 @@
 # Noor Store - Online Store with Live Accounting
 
-Store with cart and checkout where every order becomes an invoice and a revenue entry and updates stock, plus a KPI dashboard. Single-page build, no backend.
+Store with cart and checkout where every order becomes an invoice and a revenue entry and updates stock, plus a KPI dashboard. Single-page build that runs in the browser. The full version with accounts and a database runs at https://moamenaltanahy.pythonanywhere.com.
 
-Live: https://moamen-altanahy.github.io/demos/noor-store/
-
-Data: sample data generated inside the project.
+Live: https://moamenaltanahy.pythonanywhere.com
