@@ -228,6 +228,7 @@ footer.foot{text-align:center;color:var(--muted);font-size:.78rem;padding:26px 0
 /* phone: keep every table readable and stop the page from scrolling sideways */
 @media(max-width:700px){
   .kpis{grid-template-columns:1fr 1fr}
+  .panels>*,.panel{min-width:0}
   .panel{padding:12px 12px}
   .panel table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;white-space:nowrap}
   .bars{height:170px;gap:10px}
