@@ -224,3 +224,14 @@ tr:last-child td{border-bottom:0}
 @media print{.topbar,.no-print{display:none} .inv-page{box-shadow:none;border:0;margin:0}}
 
 footer.foot{text-align:center;color:var(--muted);font-size:.78rem;padding:26px 0 10px}
+
+/* phone: keep every table readable and stop the page from scrolling sideways */
+@media(max-width:700px){
+  .kpis{grid-template-columns:1fr 1fr}
+  .panel{padding:12px 12px}
+  .panel table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;white-space:nowrap}
+  .bars{height:170px;gap:10px}
+  .inv-totals .row{min-width:0}
+  .page-head{margin:14px 0 10px}
+}
+@media(max-width:420px){ .kpis{grid-template-columns:1fr} }
