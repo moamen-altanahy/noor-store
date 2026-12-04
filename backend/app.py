@@ -46,8 +46,8 @@ def create_app(db_path=None):
     conn = dbm.connect(app.config["DATABASE"])
     try:
         accounting.seed_chart(conn)
-        seed_data.ensure_starter_store(conn)
         seed_data.migrate_legacy(conn)
+        seed_data.ensure_starter_store(conn)
     finally:
         conn.close()
 
