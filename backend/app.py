@@ -47,6 +47,7 @@ def create_app(db_path=None):
     try:
         accounting.seed_chart(conn)
         seed_data.ensure_starter_store(conn)
+        seed_data.migrate_legacy(conn)
     finally:
         conn.close()
 

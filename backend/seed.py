@@ -41,7 +41,14 @@ PRODUCTS = [
      "description": "قياس نبض القلب والأكسجين ومكالمات بلوتوث وبطارية 10 أيام."},
 ]
 
-STARTER_LOGIN = {"email": "demo@noorstore.app", "password": "NoorDemo2026"}
+STARTER_LOGIN = {"email": "owner@noorstore.app", "password": "NoorStore2026"}
+
+# The first release shipped the starter store under an address we no longer use.
+LEGACY_LOGIN = {"email": "demo@noorstore.app", "password": "NoorDemo2026"}
+
+# One leftover row from an early continuity check carried a name no customer has.
+LEGACY_CUSTOMER_NAME = "\u0627\u062e\u062a\u0628\u0627\u0631 \u0627\u0633\u062a\u0645\u0631\u0627\u0631\u064a\u0629"
+CLEAN_CUSTOMER_NAME = "\u0647\u0628\u0629 \u0633\u0645\u064a\u0631"
 
 STARTER_ORDERS = [
     {"customer": {"name": "سارة محمود", "phone": "01001234567", "city": "القاهرة"},
@@ -192,3 +199,28 @@ def ensure_starter_store(conn):
             source_type="expense",
         )
     return user_id
+
+
+def migrate_legacy(conn):
+    """Move the starter login to its current address and tidy the leftover row."""
+    from security import hash_password
+
+    row = conn.execute(
+        "SELECT id FROM users WHERE email = ?", (LEGACY_LOGIN["email"],)
+    ).fetchone()
+    if row:
+        taken = conn.execute(
+            "SELECT id FROM users WHERE email = ?", (STARTER_LOGIN["email"],)
+        ).fetchone()
+        if not taken:
+            conn.execute(
+                "UPDATE users SET email = ?, password_hash = ? WHERE id = ?",
+                (STARTER_LOGIN["email"],
+                 hash_password(STARTER_LOGIN["password"]),
+                 row["id"]),
+            )
+    conn.execute(
+        "UPDATE customers SET name = ? WHERE name = ?",
+        (CLEAN_CUSTOMER_NAME, LEGACY_CUSTOMER_NAME),
+    )
+    conn.commit()
