@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}فاتورة {{ order.invoice_number }} — {{ user.store_name }}{% endblock %}
+{% block body %}
+{% set active = 'admin' %}
+{% include "_nav.html" %}
+
+<div class="inv-page">
+  <div class="inv-head">
+    <div>
+      <div class="logo" style="margin-bottom:8px">
+        <span class="logo-mark">ن</span>
+        <span>{{ user.store_name }}<small>متجر ومحاسبة لحظية</small></span>
+      </div>
+      <h1>فاتورة ضريبية</h1>
+    </div>
+    <div class="inv-meta">
+      رقم الفاتورة: <b class="num">{{ order.invoice_number }}</b><br>
+      التاريخ: <b class="num">{{ order.issued_at[:10] }}</b><br>
+      حالة الطلب: <b>{{ {'delivered':'تم التسليم','shipped':'قيد الشحن','cancelled':'ملغي','pending':'جديد'}[order.status] }}</b>
+    </div>
+  </div>
+
+  <table style="margin-bottom:14px">
+    <tr>
+      <td style="border:0;padding:0">
+        <div class="muted">العميل</div>
+        <b>{{ order.customer_name }}</b><br>
+        <span class="muted">{{ order.phone }} · {{ order.city }}</span>
+      </td>
+      <td style="border:0;padding:0;text-align:left">
+        <div class="muted">طريقة الدفع</div>
+        <b>{{ 'بطاقة / أونلاين' if order.payment_method == 'card' else 'دفع عند الاستلام' }}</b>
+      </td>
+    </tr>
+  </table>
+
+  <table>
+    <thead>
+      <tr><th>المنتج</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th></tr>
+    </thead>
+    <tbody>
+    {% for it in items %}
+      <tr>
+        <td>{{ it.product_name }}</td>
+        <td class="num">{{ it.qty }}</td>
+        <td class="num">{{ it.unit_price|money }}</td>
+        <td class="num"><b>{{ (it.unit_price * it.qty)|money }}</b></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="inv-totals">
+    <div class="row"><span>الإجمالي قبل الشحن</span><span class="num">{{ order.subtotal|money }} ج.م</span></div>
+    <div class="row"><span>الشحن</span><span class="num">{{ (order.shipping|money ~ ' ج.م') if order.shipping else 'مجاني' }}</span></div>
+    <div class="row"><span>منها ضريبة قيمة مضافة 14%</span><span class="num">{{ order.vat|money }} ج.م</span></div>
+    <div class="row grand"><span>الإجمالي</span><span class="num">{{ order.total|money }} ج.م</span></div>
+  </div>
+
+  <section class="entry-box">
+    <b>القيد المحاسبي المرتبط بالفاتورة{% if entry %} — {{ entry.number }}{% endif %}</b>
+    <p class="muted" style="margin:4px 0 8px">اتسجل تلقائياً في نفس معاملة قاعدة البيانات اللي أنشأت الطلب والفاتورة.</p>
+    <table class="entry-table">
+      <thead><tr><th>الحساب</th><th>مدين</th><th>دائن</th></tr></thead>
+      <tbody>
+      {% for l in lines %}
+        <tr>
+          <td>{{ l.account_code }} — {{ l.account_name }}</td>
+          <td class="num">{{ l.debit|money if l.debit else '—' }}</td>
+          <td class="num">{{ l.credit|money if l.credit else '—' }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <div class="modal-actions no-print" style="margin-top:18px">
+    <button class="ghost" type="button" onclick="window.print()">طباعة / حفظ PDF</button>
+    <a class="ghost" href="{{ url_for('admin') }}">لوحة التحكم</a>
+    <a class="ghost" href="{{ url_for('store') }}">المتجر</a>
+  </div>
+</div>
+{% endblock %}

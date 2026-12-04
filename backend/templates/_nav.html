@@ -1,0 +1,13 @@
+<div class="topbar">
+  <div class="topbar-in">
+    <a class="logo" href="{{ url_for('store') }}">
+      <span class="logo-mark">ن</span>
+      <span>{{ user.store_name }}<small>متجر ومحاسبة لحظية</small></span>
+    </a>
+    <div class="tabs">
+      <a class="tab {{ 'active' if active == 'store' }}" href="{{ url_for('store') }}">المتجر</a>
+      <a class="tab {{ 'active' if active == 'admin' }}" href="{{ url_for('admin') }}">لوحة التحكم</a>
+    </div>
+    <a class="tab" href="{{ url_for('logout') }}" style="margin-inline-start:6px">خروج</a>
+  </div>
+</div>

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}تسجيل الدخول — متجر نور{% endblock %}
+{% block body %}
+<div class="auth">
+  <div class="auth-card">
+    <div class="logo" style="margin-bottom:16px">
+      <span class="logo-mark">ن</span>
+      <span>متجر نور<small>متجر ومحاسبة لحظية</small></span>
+    </div>
+    <h1>تسجيل الدخول</h1>
+    <p class="sub">ادخل على متجرك، بيع، وشوف الفواتير والقيود بتتحدث لوحدها.</p>
+    {% if error %}<div class="error">{{ error }}</div>{% endif %}
+    <form method="post" action="{{ url_for('login') }}">
+      <div class="field">
+        <label for="email">الإيميل</label>
+        <input id="email" name="email" type="email" required autocomplete="username" dir="ltr">
+      </div>
+      <div class="field">
+        <label for="password">كلمة السر</label>
+        <input id="password" name="password" type="password" required autocomplete="current-password" dir="ltr">
+      </div>
+      <button class="primary" type="submit">دخول</button>
+    </form>
+    <p class="auth-alt">ماعندكش متجر؟ <a href="{{ url_for('register') }}">أنشئ متجر جديد</a></p>
+  </div>
+</div>
+{% endblock %}

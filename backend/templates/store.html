@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}{{ user.store_name }} — المتجر{% endblock %}
+{% block body %}
+<div class="topbar">
+  <div class="topbar-in">
+    <a class="logo" href="{{ url_for('store') }}">
+      <span class="logo-mark">ن</span>
+      <span>{{ user.store_name }}<small>متجر ومحاسبة لحظية</small></span>
+    </a>
+    <div class="tabs">
+      <a class="tab active" href="{{ url_for('store') }}">المتجر</a>
+      <a class="tab" href="{{ url_for('admin') }}">لوحة التحكم</a>
+    </div>
+    <button class="cart-btn" id="cartBtn" type="button">
+      السلة <span class="cart-count" id="cartCount">0</span>
+    </button>
+    <a class="tab" href="{{ url_for('logout') }}">خروج</a>
+  </div>
+</div>
+
+<div class="wrap">
+  <section class="hero">
+    <div>
+      <h1>{{ user.store_name }}</h1>
+      <p>كل طلب بيتحول لفاتورة مرقّمة وقيد محاسبي مزدوج في نفس اللحظة: مخزون، إيراد، ضريبة، وتكلفة البضاعة — كله محسوب من قاعدة البيانات.</p>
+    </div>
+    <div class="hero-badge">
+      <b>{{ products|length }}</b>
+      منتج متاح
+    </div>
+    <div class="hero-badge">
+      <b>14%</b>
+      ضريبة قيمة مضافة
+    </div>
+  </section>
+
+  <div class="toolbar">
+    <div class="chips" id="catChips">
+      <button class="chip active" type="button" data-cat="الكل">الكل</button>
+      {% for c in categories %}
+      <button class="chip" type="button" data-cat="{{ c }}">{{ c }}</button>
+      {% endfor %}
+    </div>
+    <div class="search">
+      <input id="searchInput" type="search" placeholder="ابحث عن منتج…" aria-label="بحث">
+      <select id="sortSel" aria-label="ترتيب">
+        <option value="default">الترتيب الافتراضي</option>
+        <option value="priceAsc">الأرخص أولاً</option>
+        <option value="priceDesc">الأغلى أولاً</option>
+        <option value="rating">الأعلى تقييماً</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="grid" id="productGrid">
+    {% for p in products %}
+    <article class="card" data-id="{{ p.id }}" data-cat="{{ p.category }}"
+             data-name="{{ p.name }}" data-desc="{{ p.description }}" data-rating="{{ p.rating }}">
+      <figure>
+        {% if p.image %}
+        <img src="{{ url_for('static', filename='img/' ~ p.image) }}" alt="{{ p.name }}" loading="lazy">
+        {% endif %}
+      </figure>
+      <div class="card-body">
+        <span class="cat-tag">{{ p.category }}</span>
+        <h3>{{ p.name }}</h3>
+        <p class="desc">{{ p.description }} · تقييم {{ p.rating }} ★</p>
+        <div class="price-row">
+          <span class="price"><span class="num">{{ p.price|money }}</span> <small>ج.م</small></span>
+          {% if p.old_price %}<span class="old-price"><span class="num">{{ p.old_price|money }}</span></span>{% endif %}
+        </div>
+        {% if p.stock == 0 %}
+        <div class="stock out">نفد من المخزون</div>
+        {% elif p.stock <= 10 %}
+        <div class="stock low">المتبقي <span class="num">{{ p.stock }}</span> فقط — اطلب بسرعة</div>
+        {% else %}
+        <div class="stock">متوفر — <span class="num">{{ p.stock }}</span> قطعة</div>
+        {% endif %}
+        <button class="add-btn" type="button" data-add="{{ p.id }}" {{ 'disabled' if p.stock == 0 }}>
+          {{ 'نفد المخزون' if p.stock == 0 else 'أضف إلى السلة' }}
+        </button>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  <div class="empty" id="noResults" style="display:none">لا توجد منتجات مطابقة للبحث — جرّب كلمة أو تصنيف تاني.</div>
+</div>
+
+<div class="overlay" id="overlay"></div>
+
+<aside class="drawer" id="drawer" aria-label="السلة">
+  <div class="drawer-head">
+    <h3>سلة المشتريات</h3>
+    <button class="close-x" type="button" id="closeCart" aria-label="إغلاق">✕</button>
+  </div>
+  <div class="drawer-body" id="cartBody"></div>
+  <div class="cart-totals" id="cartTotals" style="display:none">
+    <div class="row"><span>الإجمالي قبل الشحن</span><span class="num" id="subTotal">0</span></div>
+    <div class="row"><span>الشحن</span><span id="shipCost">0</span></div>
+    <div class="row"><span>منها ضريبة قيمة مضافة 14%</span><span class="num" id="vatAmt">0</span></div>
+    <div class="row grand"><span>الإجمالي</span><span class="num" id="grandTotal">0</span></div>
+  </div>
+  <form class="checkout" id="checkoutForm">
+    <h4>بيانات العميل</h4>
+    <div class="field">
+      <label for="coName">الاسم</label>
+      <input id="coName" name="name" required placeholder="اسم العميل">
+    </div>
+    <div class="field">
+      <label for="coPhone">الموبايل</label>
+      <input id="coPhone" name="phone" required inputmode="tel" placeholder="01xxxxxxxxx" dir="ltr">
+    </div>
+    <div class="field">
+      <label for="coCity">المحافظة</label>
+      <select id="coCity" name="city">
+        <option>القاهرة</option><option>الجيزة</option><option>الإسكندرية</option>
+        <option>المنصورة</option><option>طنطا</option><option>أسيوط</option><option>أسوان</option>
+      </select>
+    </div>
+    <div class="pay-options">
+      <label><input type="radio" name="pay" value="cod" checked><span>دفع عند الاستلام</span></label>
+      <label><input type="radio" name="pay" value="card"><span>بطاقة / أونلاين</span></label>
+    </div>
+    <button class="primary" type="submit" id="placeBtn">تأكيد الطلب وإصدار الفاتورة</button>
+  </form>
+</aside>
+
+<div class="modal" id="invoiceModal">
+  <div class="modal-card">
+    <h3>تم إصدار الفاتورة ✓</h3>
+    <p class="muted" id="invMeta"></p>
+    <div class="inv-lines" id="invLines"></div>
+    <div class="row grand"><span>الإجمالي</span><span class="num" id="invTotal"></span></div>
+    <div class="entry-box" id="invEntry"></div>
+    <div class="modal-actions">
+      <a class="ghost" id="invLink" href="#">عرض الفاتورة كاملة</a>
+      <button class="ghost" type="button" id="closeInvoice">تمام</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+{% endblock %}
+{% block scripts %}
+<script>window.PRODUCTS = {{ products_json|safe }};</script>
+<script src="{{ url_for('static', filename='js/store.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}API Docs — متجر نور{% endblock %}
+{% block body %}
+<div style="padding:18px 22px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+  <div class="logo">
+    <span class="logo-mark">ن</span>
+    <span>متجر نور<small>API Documentation</small></span>
+  </div>
+  <a class="tab" href="{{ url_for('store') }}">المتجر</a>
+  <a class="tab" href="{{ url_for('admin') }}">لوحة التحكم</a>
+  <a class="tab" href="{{ url_for('openapi_json') }}" style="margin-inline-start:auto">openapi.json</a>
+</div>
+<div id="swagger-ui"></div>
+<p id="fallback" style="padding:20px;font-family:system-ui;display:none">
+  Swagger UI محتاج اتصال بالإنترنت لعرض الواجهة. ملف الوصف الكامل موجود على
+  <a href="{{ url_for('openapi_json') }}">/openapi.json</a>.
+</p>
+<link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5.17.14/swagger-ui.css">
+<script src="https://unpkg.com/swagger-ui-dist@5.17.14/swagger-ui-bundle.js"></script>
+<script>
+  window.addEventListener("load", function () {
+    if (!window.SwaggerUIBundle) {
+      document.getElementById("fallback").style.display = "block";
+      return;
+    }
+    window.SwaggerUIBundle({
+      url: "{{ url_for('openapi_json') }}",
+      dom_id: "#swagger-ui",
+      deepLinking: true,
+      docExpansion: "list",
+      defaultModelsExpandDepth: 1,
+      tryItOutEnabled: false
+    });
+  });
+</script>
+{% endblock %}

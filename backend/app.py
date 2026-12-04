@@ -1,0 +1,459 @@
+"""Noor Store — a small e-commerce app where every order becomes an invoice and
+a double-entry journal entry in the same database transaction.
+
+Flask + SQLite. Run with:  python app.py
+"""
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+from datetime import datetime
+from functools import wraps
+
+from flask import (
+    Flask, abort, current_app, flash, g, jsonify, redirect, render_template, request,
+    session, url_for,
+)
+
+import accounting
+import db as dbm
+import openapi
+import seed as seed_data
+from ratelimit import rate_limit
+from security import hash_password, verify_password
+from validation import (
+    ValidationError, parse_customer, parse_items, parse_payment, parse_product_form,
+    parse_stock_form, require_json,
+)
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DEFAULT_DB = os.path.join(BASE_DIR, "instance", "noor_store.db")
+
+
+# ---------------------------------------------------------------- app factory
+def create_app(db_path=None):
+    app = Flask(__name__)
+    app.config["DATABASE"] = db_path or os.environ.get("NOOR_DB", DEFAULT_DB)
+    app.config["SECRET_KEY"] = os.environ.get("NOOR_SECRET_KEY") or _secret_key()
+    app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+    app.config["SESSION_COOKIE_HTTPONLY"] = True
+    app.config["MAX_CONTENT_LENGTH"] = 1 * 1024 * 1024
+
+    os.makedirs(os.path.dirname(app.config["DATABASE"]), exist_ok=True)
+    dbm.init_db(app.config["DATABASE"])
+    conn = dbm.connect(app.config["DATABASE"])
+    try:
+        accounting.seed_chart(conn)
+        seed_data.ensure_starter_store(conn)
+    finally:
+        conn.close()
+
+    register_routes(app)
+    return app
+
+
+def _secret_key():
+    path = os.path.join(BASE_DIR, "instance", "secret_key")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    if os.path.exists(path):
+        return open(path).read().strip()
+    key = secrets.token_hex(32)
+    with open(path, "w") as fh:
+        fh.write(key)
+    return key
+
+
+def get_db():
+    if "db" not in g:
+        g.db = dbm.connect(current_app.config["DATABASE"])
+    return g.db
+
+
+# ---------------------------------------------------------------- auth helpers
+def current_user():
+    if "user_id" not in session:
+        return None
+    if "user" not in g:
+        g.user = get_db().execute(
+            "SELECT id, email, store_name FROM users WHERE id = ?", (session["user_id"],)
+        ).fetchone()
+        if g.user is None:
+            session.clear()
+    return g.get("user")
+
+
+def login_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if current_user() is None:
+            if request.path.startswith("/api/"):
+                return jsonify({"error": "unauthorized"}), 401
+            return redirect(url_for("login", next=request.path))
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
+def money(value):
+    return "{:,}".format(int(round(value)))
+
+
+def register_routes(app):
+    app.jinja_env.filters["money"] = money
+
+    @app.teardown_appcontext
+    def close_db(_exc):
+        conn = g.pop("db", None)
+        if conn is not None:
+            conn.close()
+
+    @app.before_request
+    def same_origin():
+        if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+            origin = request.headers.get("Origin")
+            if origin and origin.split("://")[-1] != request.host:
+                return jsonify({"error": "bad_origin"}), 403
+        return None
+
+    # ---- API documentation
+    @app.get("/openapi.json")
+    def openapi_json():
+        return jsonify(openapi.build_spec())
+
+    @app.get("/docs")
+    def docs():
+        return render_template("docs.html")
+
+    @app.get("/healthz")
+    def healthz():
+        get_db().execute("SELECT 1").fetchone()
+        return jsonify({"status": "ok"})
+
+    # ---- auth
+    @app.route("/login", methods=["GET", "POST"])
+    @rate_limit("login", 10, 300)
+    def login():
+        if current_user():
+            return redirect(url_for("store"))
+        error = None
+        if request.method == "POST":
+            email = (request.form.get("email") or "").strip().lower()
+            password = request.form.get("password") or ""
+            row = get_db().execute(
+                "SELECT * FROM users WHERE email = ?", (email,)
+            ).fetchone()
+            if row and verify_password(password, row["password_hash"]):
+                session.clear()
+                session["user_id"] = row["id"]
+                return redirect(request.args.get("next") or url_for("store"))
+            error = "الإيميل أو كلمة السر غير صحيحة"
+        return render_template("login.html", error=error)
+
+    @app.route("/register", methods=["GET", "POST"])
+    @rate_limit("register", 5, 3600)
+    def register():
+        if current_user():
+            return redirect(url_for("store"))
+        error = None
+        if request.method == "POST":
+            email = (request.form.get("email") or "").strip().lower()
+            password = request.form.get("password") or ""
+            store_name = (request.form.get("store_name") or "").strip() or "متجري"
+            conn = get_db()
+            if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
+                error = "اكتب إيميل صحيح"
+            elif len(password) < 8:
+                error = "كلمة السر لازم 8 حروف على الأقل"
+            elif conn.execute("SELECT 1 FROM users WHERE email = ?", (email,)).fetchone():
+                error = "الإيميل مسجل قبل كده — سجّل دخول"
+            else:
+                with accounting.transaction(conn):
+                    cur = conn.execute(
+                        "INSERT INTO users (email, password_hash, store_name, created_at)"
+                        " VALUES (?, ?, ?, ?)",
+                        (email, hash_password(password), store_name,
+                         datetime.now().isoformat(timespec="seconds")),
+                    )
+                    user_id = cur.lastrowid
+                seed_data.seed_store(conn, user_id)
+                session.clear()
+                session["user_id"] = user_id
+                flash("تم إنشاء المتجر — 11 منتج جاهزين للبيع")
+                return redirect(url_for("store"))
+        return render_template("register.html", error=error)
+
+    @app.get("/logout")
+    def logout():
+        session.clear()
+        return redirect(url_for("login"))
+
+    # ---- storefront
+    @app.get("/")
+    def index():
+        return redirect(url_for("store") if current_user() else url_for("login"))
+
+    @app.get("/store")
+    @login_required
+    def store():
+        user = current_user()
+        products = get_db().execute(
+            "SELECT * FROM products WHERE user_id = ? AND active = 1 ORDER BY id",
+            (user["id"],),
+        ).fetchall()
+        categories = sorted({p["category"] for p in products})
+        products_json = json.dumps(
+            [
+                {
+                    "id": p["id"],
+                    "name": p["name"],
+                    "category": p["category"],
+                    "price": p["price"],
+                    "old_price": p["old_price"],
+                    "stock": p["stock"],
+                    "rating": p["rating"],
+                    "image": p["image"],
+                    "description": p["description"],
+                }
+                for p in products
+            ],
+            ensure_ascii=False,
+        )
+        return render_template(
+            "store.html", user=user, products=products, categories=categories,
+            products_json=products_json,
+        )
+
+    @app.get("/api/products")
+    @login_required
+    def api_products():
+        user = current_user()
+        rows = get_db().execute(
+            "SELECT id, name, category, price, old_price, stock, description, rating, image"
+            " FROM products WHERE user_id = ? AND active = 1 ORDER BY id",
+            (user["id"],),
+        ).fetchall()
+        return jsonify({"products": [dict(r) for r in rows]})
+
+    @app.post("/api/orders")
+    @login_required
+    @rate_limit("order", 20, 60)
+    def api_create_order():
+        user = current_user()
+        payload = require_json(request.get_json(silent=True))
+        items = parse_items(payload.get("items"))
+        customer = parse_customer(payload.get("customer"))
+        payment = parse_payment(payload.get("payment_method"))
+        conn = get_db()
+        try:
+            result = accounting.place_order(conn, user["id"], items, customer, payment)
+        except accounting.OrderError as exc:
+            return jsonify({"error": exc.message, "code": exc.code}), exc.status
+        invoice = conn.execute(
+            "SELECT id FROM invoices WHERE order_id = ?", (result["order_id"],)
+        ).fetchone()
+        result["invoice_id"] = invoice["id"]
+        result["invoice_url"] = url_for("invoice", order_id=result["order_id"])
+        return jsonify(result), 201
+
+    @app.get("/invoice/<int:order_id>")
+    @login_required
+    def invoice(order_id):
+        user = current_user()
+        conn = get_db()
+        order = conn.execute(
+            "SELECT o.*, c.name AS customer_name, c.phone, c.city,"
+            " i.number AS invoice_number, i.issued_at FROM orders o"
+            " JOIN customers c ON c.id = o.customer_id"
+            " JOIN invoices i ON i.order_id = o.id WHERE o.id = ? AND o.user_id = ?",
+            (order_id, user["id"]),
+        ).fetchone()
+        if order is None:
+            abort(404)
+        items = conn.execute(
+            "SELECT * FROM order_items WHERE order_id = ?", (order_id,)
+        ).fetchall()
+        entry = conn.execute(
+            "SELECT * FROM journal_entries WHERE user_id = ? AND source_type = 'order'"
+            " AND source_id = ?",
+            (user["id"], order_id),
+        ).fetchone()
+        lines = []
+        if entry:
+            lines = conn.execute(
+                "SELECT l.*, a.name AS account_name FROM journal_lines l"
+                " JOIN accounts a ON a.code = l.account_code WHERE l.entry_id = ?"
+                " ORDER BY l.id",
+                (entry["id"],),
+            ).fetchall()
+        return render_template(
+            "invoice.html", user=user, order=order, items=items, entry=entry, lines=lines
+        )
+
+    # ---- admin
+    @app.get("/admin")
+    @login_required
+    def admin():
+        user = current_user()
+        conn = get_db()
+        orders = conn.execute(
+            "SELECT o.*, c.name AS customer_name, c.city, i.number AS invoice_number"
+            " FROM orders o JOIN customers c ON c.id = o.customer_id"
+            " LEFT JOIN invoices i ON i.order_id = o.id WHERE o.user_id = ?"
+            " ORDER BY o.id DESC LIMIT 25",
+            (user["id"],),
+        ).fetchall()
+        entries = conn.execute(
+            "SELECT * FROM journal_entries WHERE user_id = ? ORDER BY id DESC LIMIT 8",
+            (user["id"],),
+        ).fetchall()
+        lines_by_entry = {}
+        for entry in entries:
+            lines_by_entry[entry["id"]] = conn.execute(
+                "SELECT l.*, a.name AS account_name FROM journal_lines l"
+                " JOIN accounts a ON a.code = l.account_code WHERE l.entry_id = ?"
+                " ORDER BY l.id",
+                (entry["id"],),
+            ).fetchall()
+        products = conn.execute(
+            "SELECT * FROM products WHERE user_id = ? AND active = 1 ORDER BY id",
+            (user["id"],),
+        ).fetchall()
+        return render_template(
+            "admin.html",
+            user=user,
+            summary=accounting.summary(conn, user["id"]),
+            monthly=accounting.monthly_revenue(conn, user["id"]),
+            categories=accounting.category_revenue(conn, user["id"]),
+            trial=accounting.trial_balance(conn, user["id"]),
+            orders=orders,
+            entries=entries,
+            lines_by_entry=lines_by_entry,
+            products=products,
+        )
+
+    @app.post("/admin/orders/<int:order_id>/cancel")
+    @login_required
+    @rate_limit("admin_write", 60, 60)
+    def admin_cancel(order_id):
+        try:
+            accounting.cancel_order(get_db(), current_user()["id"], order_id)
+            flash("اتلغى الطلب، ورجع المخزون، والقيود اتعكست")
+        except accounting.OrderError as exc:
+            flash(exc.message)
+        return redirect(url_for("admin"))
+
+    @app.post("/admin/orders/<int:order_id>/deliver")
+    @login_required
+    @rate_limit("admin_write", 60, 60)
+    def admin_deliver(order_id):
+        try:
+            accounting.mark_delivered(get_db(), current_user()["id"], order_id)
+            flash("تم تسليم الطلب وتحصيل قيمته")
+        except accounting.OrderError as exc:
+            flash(exc.message)
+        return redirect(url_for("admin"))
+
+    @app.post("/admin/products")
+    @login_required
+    @rate_limit("admin_write", 60, 60)
+    def admin_add_product():
+        user = current_user()
+        conn = get_db()
+        try:
+            data = parse_product_form(request.form)
+        except ValidationError as exc:
+            flash(exc.message)
+            return redirect(url_for("admin"))
+        with accounting.transaction(conn):
+            conn.execute(
+                "INSERT INTO products (user_id, name, category, price, cost, old_price,"
+                " stock, description, rating, image) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (user["id"], data["name"], data["category"], data["price"], data["cost"],
+                 None, data["stock"], data["description"], 0, ""),
+            )
+            if data["cost"] * data["stock"] > 0:
+                accounting.post_entry(
+                    conn, user["id"], datetime.now().date().isoformat(),
+                    "شراء مخزون — %s" % data["name"],
+                    [("1030", data["cost"] * data["stock"], 0),
+                     ("1010", 0, data["cost"] * data["stock"])],
+                    source_type="stock_purchase",
+                )
+        flash("اتضاف المنتج للمخزون")
+        return redirect(url_for("admin"))
+
+    @app.post("/admin/products/<int:product_id>")
+    @login_required
+    @rate_limit("admin_write", 60, 60)
+    def admin_update_product(product_id):
+        user = current_user()
+        conn = get_db()
+        product = conn.execute(
+            "SELECT * FROM products WHERE id = ? AND user_id = ?", (product_id, user["id"])
+        ).fetchone()
+        if product is None:
+            abort(404)
+        try:
+            data = parse_stock_form(request.form, product)
+        except ValidationError as exc:
+            flash(exc.message)
+            return redirect(url_for("admin"))
+        with accounting.transaction(conn):
+            conn.execute(
+                "UPDATE products SET price = ?, stock = ? WHERE id = ? AND user_id = ?",
+                (data["price"], data["stock"], product_id, user["id"]),
+            )
+        flash("اتحدث المنتج")
+        return redirect(url_for("admin"))
+
+    # ---- errors: JSON for API calls, a readable page for everything else
+    def _wants_json():
+        return request.path.startswith("/api/") or (
+            "application/json" in (request.headers.get("Accept") or "")
+        )
+
+    def _error_response(status, code, message):
+        if _wants_json():
+            return jsonify({"error": message, "code": code}), status
+        return render_template("error.html", status=status, message=message), status
+
+    @app.errorhandler(ValidationError)
+    def _validation_error(exc):
+        return jsonify(exc.payload()), exc.status
+
+    @app.errorhandler(400)
+    def _bad_request(_exc):
+        return _error_response(400, "bad_request", "الطلب غير مكتمل أو فيه بيانات غير صحيحة")
+
+    @app.errorhandler(403)
+    def _forbidden(_exc):
+        return _error_response(403, "forbidden", "الطلب ده جاي من مصدر غير مسموح")
+
+    @app.errorhandler(404)
+    def _not_found(_exc):
+        return _error_response(404, "not_found", "الصفحة أو الطلب غير موجود")
+
+    @app.errorhandler(405)
+    def _method_not_allowed(_exc):
+        return _error_response(405, "method_not_allowed", "الطريقة دي مش مدعومة على المسار ده")
+
+    @app.errorhandler(413)
+    def _too_large(_exc):
+        return _error_response(413, "payload_too_large", "حجم الطلب أكبر من المسموح")
+
+    @app.errorhandler(429)
+    def _rate_limited(_exc):
+        return _error_response(429, "rate_limited", "عدد المحاولات كبير — استنى شوية وحاول تاني")
+
+    @app.errorhandler(500)
+    def _server_error(_exc):
+        return _error_response(500, "server_error", "حصل خطأ في السيرفر — جرّب تاني")
+
+
+
+app = create_app()
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=False)
