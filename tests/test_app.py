@@ -248,3 +248,10 @@ def test_one_store_cannot_read_another_stores_invoice(signed_in, app, db):
     with signed_in.session_transaction() as session:
         session["user_id"] = other_id
     assert signed_in.get("/invoice/1").status_code == 404
+
+
+def test_every_page_carries_the_what_changed_badge(signed_in):
+    for path in ("/store", "/admin"):
+        body = signed_in.get(path).text
+        assert "upgrade-badge" in body
+        assert '"tests": 29' in body
