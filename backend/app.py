@@ -19,6 +19,7 @@ from flask import (
 
 import accounting
 import db as dbm
+import http_hardening as hardening
 import openapi
 import seed as seed_data
 from ratelimit import rate_limit
@@ -52,6 +53,7 @@ def create_app(db_path=None):
         conn.close()
 
     register_routes(app)
+    hardening.install(app)
     return app
 
 
@@ -121,7 +123,21 @@ def register_routes(app):
     # ---- API documentation
     @app.get("/openapi.json")
     def openapi_json():
-        return jsonify(openapi.build_spec())
+        # The schema only changes when the code changes, so it is built once
+        # per process and answered from memory with an ETag after that.
+        if app.config.get("_openapi_body") is None:
+            app.config["_openapi_body"] = json.dumps(
+                openapi.build_spec(), ensure_ascii=False, sort_keys=True
+            ).encode("utf-8")
+        body = app.config["_openapi_body"]
+        etag = hardening.etag_for(body)
+        if hardening.is_not_modified(etag):
+            response = app.response_class(status=304)
+        else:
+            response = app.response_class(body, mimetype="application/json")
+        response.set_etag(etag)
+        response.headers["Cache-Control"] = "public, max-age=300"
+        return response
 
     @app.get("/docs")
     def docs():
@@ -130,7 +146,9 @@ def register_routes(app):
     @app.get("/healthz")
     def healthz():
         get_db().execute("SELECT 1").fetchone()
-        return jsonify({"status": "ok"})
+        return jsonify(
+            {"status": "ok", "request_id": hardening.current_request_id(), "checks": {"database": "ok"}}
+        )
 
     # ---- auth
     @app.route("/login", methods=["GET", "POST"])
@@ -235,7 +253,15 @@ def register_routes(app):
             " FROM products WHERE user_id = ? AND active = 1 ORDER BY id",
             (user["id"],),
         ).fetchall()
-        return jsonify({"products": [dict(r) for r in rows]})
+        body = json.dumps({"products": [dict(r) for r in rows]}, ensure_ascii=False,
+                          sort_keys=True).encode("utf-8")
+        etag = hardening.etag_for(body)
+        if hardening.is_not_modified(etag):
+            response = app.response_class(status=304)
+        else:
+            response = app.response_class(body, mimetype="application/json")
+        response.set_etag(etag)
+        return response
 
     @app.post("/api/orders")
     @login_required
@@ -449,8 +475,25 @@ def register_routes(app):
         return _error_response(429, "rate_limited", "عدد المحاولات كبير — استنى شوية وحاول تاني")
 
     @app.errorhandler(500)
-    def _server_error(_exc):
-        return _error_response(500, "server_error", "حصل خطأ في السيرفر — جرّب تاني")
+    def _server_error(exc):
+        request_id = hardening.current_request_id()
+        app.logger.exception(
+            "server_error request_id=%s path=%s", request_id, request.path,
+            exc_info=exc if isinstance(exc, BaseException) else None,
+        )
+        if _wants_json():
+            return jsonify(
+                {
+                    "error": "حصل خطأ في السيرفر — جرّب تاني. كود المتابعة: %s" % request_id,
+                    "code": "server_error",
+                    "request_id": request_id,
+                }
+            ), 500
+        return render_template(
+            "error.html",
+            status=500,
+            message="حصل خطأ في السيرفر — جرّب تاني. كود المتابعة: %s" % request_id,
+        ), 500
 
 
 
