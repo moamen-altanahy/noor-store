@@ -1,10 +1,10 @@
 {
   "generated": true,
-  "generatedAt": "2026-12-18T11:02:57.907905+00:00",
-  "commit": "56cfbf8dbecb7cc618aeee24cf0ee45964056418",
+  "generatedAt": "2026-12-18T11:11:58.615163+00:00",
+  "commit": "4841e8983c22c8e68939530b2d87bfb5e5e3db98",
   "branch": "main",
-  "runId": "50281698762",
-  "runUrl": "https://github.com/moamen-altanahy/noor-store/actions/runs/50281698762",
+  "runId": "50283183482",
+  "runUrl": "https://github.com/moamen-altanahy/noor-store/actions/runs/50283183482",
   "tests": {
     "unit": 35,
     "integration": 0,
@@ -20,9 +20,10 @@
     "lines": 83.22460391425909
   },
   "load": {
-    "p95Ms": 31.3,
+    "p95Ms": 18.1,
     "requests": 200,
-    "errors": 0
+    "errors": 0,
+    "rateLimited": 0
   },
   "whatsNew": [
     "A production status page at /status fed by the CI run.",
