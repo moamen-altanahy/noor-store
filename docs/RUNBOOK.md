@@ -28,8 +28,20 @@ node scripts/load-test.mjs        # p95 against a running copy
 
 ## Deploy
 
-Push to `main`; CI runs the suite, writes `status.json`, commits it back, and the host deploys that commit.
-Push to `staging` for the second deployment with its own data.
+This app runs on PythonAnywhere's free tier, which has no push-to-deploy. The workflow has a `deploy` job
+that pulls and reloads through PythonAnywhere's API when `PYTHONANYWHERE_API_TOKEN`, `PYTHONANYWHERE_USER`
+and `PYTHONANYWHERE_DOMAIN` are set as repository secrets; without them it prints the manual steps and
+does not pretend to have deployed anything.
+
+Manual reload (the documented path on the free tier):
+
+1. Open a Bash console for the account and run `cd ~/noor-store && git pull`.
+2. Web tab, then Reload for `moamenaltanahy.pythonanywhere.com`.
+3. Check `https://moamenaltanahy.pythonanywhere.com/health` answers 200 and `/status.json` shows the new
+   commit.
+
+The free tier also stops the web app unless "Run until 1 month from today" is clicked once a month; the
+`uptimeSeconds` on `/health` shows how long ago it last restarted.
 
 ## Rollback
 
