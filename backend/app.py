@@ -54,6 +54,19 @@ def create_app(db_path=None):
 
     register_routes(app)
     hardening.install(app)
+
+    # Operations surface (ops/kit_flask.py): /health, /status, /status.json and the error sink.
+    from ops import kit_flask
+
+    def _db_ok():
+        conn = dbm.connect(app.config["DATABASE"])
+        try:
+            conn.execute("SELECT 1").fetchone()
+        finally:
+            conn.close()
+
+    kit_flask.install(app, app_name="Noor Store", db_check=_db_ok,
+                      status_file=os.path.join(BASE_DIR, "..", "status.json"))
     return app
 
 

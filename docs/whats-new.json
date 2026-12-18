@@ -1,0 +1,9 @@
+{
+  "items": [
+    "A production status page at /status fed by the CI run.",
+    "A /health endpoint that checks the database, answering 200 without a login.",
+    "JSON access logs with the request id that error pages show.",
+    "An internal error sink at /api/errors with a summary endpoint.",
+    "CI on GitHub Actions: pytest with coverage, end-to-end checks over HTTP, a load test, status numbers committed back."
+  ]
+}

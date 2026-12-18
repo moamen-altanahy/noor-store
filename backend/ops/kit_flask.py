@@ -1,0 +1,142 @@
+"""Production-standard pieces for a Flask app: health, status page, JSON access log, error sink.
+
+    from ops import kit_flask
+    kit_flask.install(app, app_name="Noor Store", db_check=check_db)
+
+Routes added: GET /health, GET /status, GET /status.json, POST /api/errors, GET /api/errors/summary.
+It does not replace the app's own security headers, rate limits or error handlers.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import secrets
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+from flask import Blueprint, g, jsonify, request
+
+_SAFE_ID = re.compile(r"^[A-Za-z0-9._-]{8,64}$")
+
+STARTED_AT = time.time()
+_ROOT = Path(__file__).resolve().parent.parent
+_DEFAULT_STATUS = _ROOT / "status.json"
+_DEFAULT_PAGE = Path(__file__).resolve().parent / "status.html"
+_DEFAULT_ERRORS = Path(os.environ.get("ERROR_SINK_FILE", "/tmp/client-errors.jsonl"))
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def log(level: str, msg: str, **fields) -> None:
+    print(json.dumps({"ts": _now(), "level": level, "msg": msg, **fields}, ensure_ascii=False, default=str), flush=True)
+
+
+def install(app, *, app_name: str = "app", db_check=None, cache_check=None,
+            status_file=None, status_page=None, errors_file=None, version: str | None = None) -> None:
+    status_path = Path(status_file) if status_file else _DEFAULT_STATUS
+    page_path = Path(status_page) if status_page else _DEFAULT_PAGE
+    errors_path = Path(errors_file) if errors_file else _DEFAULT_ERRORS
+    app_version = version or os.environ.get("APP_VERSION", "1.2.0")
+
+    @app.before_request
+    def _start():
+        # Keep the id the app already chose, so one request has one id in every log line.
+        existing = getattr(g, "request_id", None) or getattr(request, "request_id", None)
+        incoming = request.headers.get("X-Request-ID", "")
+        rid = existing or (incoming if _SAFE_ID.match(incoming or "") else secrets.token_hex(8))
+        request.request_id = rid
+        request.started_at = time.perf_counter()
+
+    @app.after_request
+    def _finish(response):
+        started = getattr(request, "started_at", None)
+        ms = (time.perf_counter() - started) * 1000 if started else 0
+        response.headers.setdefault("X-Request-ID", getattr(request, "request_id", ""))
+        response.headers.setdefault("X-Response-Time-ms", f"{ms:.1f}")
+        log("info", "request", requestId=getattr(request, "request_id", ""), method=request.method,
+            path=request.path, status=response.status_code, ms=round(ms, 1))
+        return response
+
+    bp = Blueprint("ops", __name__)
+
+    def _check(fn):
+        t = time.perf_counter()
+        try:
+            fn()
+            return {"ok": True, "ms": round((time.perf_counter() - t) * 1000, 1)}
+        except Exception as exc:  # noqa: BLE001 - reporting the failure is the point
+            return {"ok": False, "error": str(exc)[:200], "ms": round((time.perf_counter() - t) * 1000, 1)}
+
+    @bp.get("/health")
+    def health():
+        checks = {}
+        for name, fn in (("db", db_check), ("cache", cache_check)):
+            if fn is not None:
+                checks[name] = _check(fn)
+        ok = all(c["ok"] for c in checks.values())
+        return jsonify({
+            "status": "ok" if ok else "degraded",
+            "app": app_name,
+            "version": app_version,
+            "commit": (os.environ.get("GIT_COMMIT") or os.environ.get("VERCEL_GIT_COMMIT_SHA") or "dev")[:12],
+            "uptimeSeconds": round(time.time() - STARTED_AT),
+            "checks": checks,
+            "requestId": getattr(request, "request_id", ""),
+        }), (200 if ok else 503)
+
+    @bp.get("/status.json")
+    def status_json():
+        if status_path.exists():
+            response = app.response_class(status_path.read_text(encoding="utf-8"), mimetype="application/json")
+        else:
+            response = jsonify({"generated": False, "note": "written by CI"})
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+    @bp.get("/status")
+    def status_page_route():
+        if page_path.exists():
+            return app.response_class(page_path.read_text(encoding="utf-8"), mimetype="text/html")
+        return app.response_class("<!doctype html><h1>Status</h1><a href='status.json'>status.json</a>", mimetype="text/html")
+
+    @bp.post("/api/errors")
+    def report_error():
+        body = request.get_json(silent=True) or {}
+        message = str(body.get("message", ""))[:4000]
+        if not message:
+            return jsonify({"stored": False}), 400
+        row = {
+            "ts": _now(),
+            "message": message,
+            "stack": str(body.get("stack", ""))[:4000],
+            "url": str(body.get("url", ""))[:500],
+            "userAgent": request.headers.get("User-Agent", "")[:500],
+            "requestId": getattr(request, "request_id", ""),
+        }
+        try:
+            errors_path.parent.mkdir(parents=True, exist_ok=True)
+            with errors_path.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        except OSError as exc:
+            log("warn", "error_sink_unwritable", error=str(exc)[:200])
+            return jsonify({"stored": False}), 503
+        log("warn", "client_error", message=message, url=row["url"])
+        return jsonify({"stored": True})
+
+    @bp.get("/api/errors/summary")
+    def error_summary():
+        rows = []
+        if errors_path.exists():
+            for line in errors_path.read_text(encoding="utf-8").splitlines()[-200:]:
+                try:
+                    rows.append(json.loads(line))
+                except ValueError:
+                    continue
+        return jsonify({"count": len(rows), "recent": rows[-5:]})
+
+    app.register_blueprint(bp)
