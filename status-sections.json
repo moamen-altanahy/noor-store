@@ -9,12 +9,12 @@
   },
   "security": {
     "audit": null,
-    "note": "Every order writes an invoice and a journal entry in one transaction; a per-user audit row is pending.",
+    "note": "Every order writes its invoice, stock movement and journal entry in one transaction. The login route has its own budget (10 attempts per 5 minutes per client, separate from the general write limit), and a test proves the 429 with Retry-After. A per-user audit table is the next piece: the writes are already single-transaction, so it is a matter of recording who did them.",
     "rateLimit": "per client, from the environment (RATE_LIMIT / WRITE_LIMIT_PER_HOUR)",
     "evidence": [
       {
-        "label": "docs/DECISIONS.md",
-        "href": "https://github.com/moamen-altanahy/noor-store/blob/main/docs/DECISIONS.md"
+        "label": "backend/ratelimit.py",
+        "href": "https://github.com/moamen-altanahy/noor-store/blob/main/backend/ratelimit.py"
       }
     ]
   },
