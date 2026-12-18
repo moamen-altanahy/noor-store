@@ -98,6 +98,15 @@ def install(app, *, app_name: str = "app", db_check=None, cache_check=None,
         response.headers["Cache-Control"] = "no-cache"
         return response
 
+    @bp.get("/status-sections.json")
+    def status_sections():
+        path = status_path.parent / "status-sections.json"
+        if not path.exists():
+            return jsonify({})
+        response = app.response_class(path.read_text(encoding="utf-8"), mimetype="application/json")
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
     @bp.get("/status")
     def status_page_route():
         if page_path.exists():

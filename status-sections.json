@@ -1,0 +1,29 @@
+{
+  "docs": {
+    "architecture": "https://github.com/moamen-altanahy/noor-store/blob/main/docs/ARCHITECTURE.md",
+    "decisions": "https://github.com/moamen-altanahy/noor-store/blob/main/docs/DECISIONS.md",
+    "runbook": "https://github.com/moamen-altanahy/noor-store/blob/main/docs/RUNBOOK.md",
+    "caseStudy": "https://github.com/moamen-altanahy/noor-store/blob/main/docs/CASE-STUDY.md",
+    "ci": "https://github.com/moamen-altanahy/noor-store/blob/main/.github/workflows/ci.yml",
+    "loadTest": "https://github.com/moamen-altanahy/noor-store/blob/main/scripts/load-test.mjs"
+  },
+  "security": {
+    "audit": null,
+    "note": "Every order writes an invoice and a journal entry in one transaction; a per-user audit row is pending.",
+    "rateLimit": "per client, from the environment (RATE_LIMIT / WRITE_LIMIT_PER_HOUR)",
+    "evidence": [
+      {
+        "label": "docs/DECISIONS.md",
+        "href": "https://github.com/moamen-altanahy/noor-store/blob/main/docs/DECISIONS.md"
+      }
+    ]
+  },
+  "seed": {
+    "script": "https://github.com/moamen-altanahy/noor-store/blob/main/backend/seed.py",
+    "label": "starter store, products, chart of accounts"
+  },
+  "staging": {},
+  "monitoring": {},
+  "demo": {},
+  "p95BudgetMs": 2000
+}
