@@ -141,12 +141,26 @@ def seed_store(conn, user_id, with_history=False):
         )
 
 
+def _ensure_usable_password(conn, user_id):
+    """An account whose password hash is empty can never sign in, and a seed that only sets the
+    password on creation leaves exactly that behind. Set it every run."""
+    from security import hash_password, verify_password
+
+    row = conn.execute("SELECT password_hash FROM users WHERE id = ?", (user_id,)).fetchone()
+    current = (row["password_hash"] or "") if row else ""
+    if not current or not verify_password(STARTER_LOGIN["password"], current):
+        with accounting.transaction(conn):
+            conn.execute("UPDATE users SET password_hash = ? WHERE id = ?",
+                         (hash_password(STARTER_LOGIN["password"]), user_id))
+
+
 def ensure_starter_store(conn):
     """Create the starter store once, with orders and a small ledger."""
     row = conn.execute(
         "SELECT id FROM users WHERE email = ?", (STARTER_LOGIN["email"],)
     ).fetchone()
     if row:
+        _ensure_usable_password(conn, row["id"])
         return row["id"]
 
     from security import hash_password
