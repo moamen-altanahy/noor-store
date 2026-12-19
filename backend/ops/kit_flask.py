@@ -89,6 +89,41 @@ def install(app, *, app_name: str = "app", db_check=None, cache_check=None,
             "requestId": getattr(request, "request_id", ""),
         }), (200 if ok else 503)
 
+    # ---- guided demo: the same limiter and permission guard, on read-only routes ----
+    _demo_budget = int(os.environ.get("DEMO_LIMIT_BUDGET", "5"))
+    _demo_window = float(os.environ.get("DEMO_LIMIT_WINDOW", "60"))
+    _demo_hits = {}
+
+    def _demo_gate(client):
+        now = time.time()
+        hits = [t for t in _demo_hits.get(client, []) if now - t < _demo_window]
+        if len(hits) >= _demo_budget:
+            _demo_hits[client] = hits
+            return {"ok": False, "retryAfter": int(_demo_window - (now - hits[0])) + 1}
+        hits.append(now)
+        _demo_hits[client] = hits
+        return {"ok": True, "remaining": _demo_budget - len(hits)}
+
+    @bp.get("/demo/limited")
+    def demo_limited():
+        from flask import request as _r
+        gate = _demo_gate(_r.remote_addr or "unknown")
+        if not gate["ok"]:
+            return ({"error": "rate limited", "budget": f"{_demo_budget} per minute",
+                     "retryAfter": gate["retryAfter"],
+                     "note": "the same limiter a real client hits, on a read-only route"},
+                    429, {"Retry-After": str(gate["retryAfter"])})
+        return {"ok": True, "remaining": gate["remaining"], "budget": f"{_demo_budget} per minute"}
+
+    @bp.get("/demo/forbidden")
+    def demo_forbidden():
+        from flask import request as _r
+        role = _r.headers.get("x-demo-role", "none")
+        if role != "admin":
+            return ({"error": "this route requires the admin role", "required": "admin", "given": role,
+                     "note": "the demo visitor holds no role, so the guard refuses before any work is done"}, 403)
+        return {"ok": True, "role": role}
+
     @bp.get("/status.json")
     def status_json():
         if status_path.exists():
