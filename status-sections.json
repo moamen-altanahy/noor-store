@@ -5,7 +5,8 @@
     "runbook": "https://github.com/moamen-altanahy/noor-store/blob/main/docs/RUNBOOK.md",
     "caseStudy": "https://github.com/moamen-altanahy/noor-store/blob/main/docs/CASE-STUDY.md",
     "ci": "https://github.com/moamen-altanahy/noor-store/blob/main/.github/workflows/ci.yml",
-    "loadTest": "https://github.com/moamen-altanahy/noor-store/blob/main/scripts/load-test.mjs"
+    "loadTest": "https://github.com/moamen-altanahy/noor-store/blob/main/scripts/load-test.mjs",
+    "api": "https://moamenaltanahy.pythonanywhere.com/docs"
   },
   "security": {
     "audit": null,
@@ -25,5 +26,27 @@
   "staging": {},
   "monitoring": {},
   "demo": {},
-  "p95BudgetMs": 2000
+  "p95BudgetMs": 2000,
+  "data": {
+    "engine": "SQLite (a real database file on the server)",
+    "detail": "Products, orders and users are rows in a SQLite database on the server; the shop reads them through the API.",
+    "api": "/api",
+    "evidence": [
+      {
+        "label": "architecture",
+        "href": "https://github.com/moamen-altanahy/noor-store/blob/main/docs/ARCHITECTURE.md"
+      },
+      {
+        "label": "API docs",
+        "href": "https://moamenaltanahy.pythonanywhere.com/docs"
+      }
+    ]
+  },
+  "performance": {
+    "indexes": "5 indexes on the product and order lookups",
+    "cache": "cache headers on the catalogue read"
+  },
+  "media": {
+    "caseStudy": "https://github.com/moamen-altanahy/noor-store/blob/main/docs/CASE-STUDY.md"
+  }
 }
