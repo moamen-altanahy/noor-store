@@ -65,8 +65,11 @@ def create_app(db_path=None):
         finally:
             conn.close()
 
+    from demo_probe import rollback_probe
+
     kit_flask.install(app, app_name="Noor Store", db_check=_db_ok,
-                      status_file=os.path.join(BASE_DIR, "..", "status.json"))
+                      status_file=os.path.join(BASE_DIR, "..", "status.json"),
+                      demo_txn=lambda: rollback_probe(app.config["DATABASE"]))
     return app
 
 

@@ -36,7 +36,7 @@ def log(level: str, msg: str, **fields) -> None:
     print(json.dumps({"ts": _now(), "level": level, "msg": msg, **fields}, ensure_ascii=False, default=str), flush=True)
 
 
-def install(app, *, app_name: str = "app", db_check=None, cache_check=None,
+def install(app, *, app_name: str = "app", db_check=None, cache_check=None, demo_txn=None,
             status_file=None, status_page=None, errors_file=None, version: str | None = None) -> None:
     status_path = Path(status_file) if status_file else _DEFAULT_STATUS
     page_path = Path(status_page) if status_page else _DEFAULT_PAGE
@@ -103,6 +103,18 @@ def install(app, *, app_name: str = "app", db_check=None, cache_check=None,
         hits.append(now)
         _demo_hits[client] = hits
         return {"ok": True, "remaining": _demo_budget - len(hits)}
+
+    @bp.post("/demo/rollback")
+    def demo_rollback():
+        # A real transaction that fails on purpose: the answer carries the row count before and
+        # after, so a visitor sees the row did not land instead of being told it did not.
+        if demo_txn is None:
+            return ({"error": "this project has no rollback probe wired yet",
+                     "note": "the page only offers this button where the probe exists"}, 501)
+        try:
+            return demo_txn()
+        except Exception as exc:  # noqa: BLE001 - the failure is the demonstration
+            return ({"error": str(exc)[:300]}, 500)
 
     @bp.get("/demo/limited")
     def demo_limited():
