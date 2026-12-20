@@ -133,8 +133,11 @@ def install(app, *, app_name: str = "app", db_check=None, cache_check=None, demo
 
     @bp.get("/demo/video")
     def demo_video_route():
-        candidate = Path(__file__).resolve().parent.parent / "docs" / "walkthrough-video.mp4"
-        if not candidate.exists():
+        here = Path(__file__).resolve()
+        candidate = next((c for c in (here.parent.parent / "docs" / "walkthrough-video.mp4",
+                                      here.parent.parent.parent / "docs" / "walkthrough-video.mp4",
+                                      Path.cwd() / "docs" / "walkthrough-video.mp4") if c.exists()), None)
+        if candidate is None:
             return ({"error": "no recording for this project yet",
                      "expected": "docs/walkthrough-video.mp4"}, 404)
         from flask import send_file
