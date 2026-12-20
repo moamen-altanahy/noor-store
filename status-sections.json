@@ -23,7 +23,11 @@
     "script": "https://github.com/moamen-altanahy/noor-store/blob/main/backend/seed.py",
     "label": "starter store, products, chart of accounts"
   },
-  "staging": {},
+  "staging": {
+    "url": null,
+    "status": "pending",
+    "reason": "PythonAnywhere's free tier allows one web app per account, so a second deployment with its own database is not possible here without paying for a plan. This project runs one app against one database, and the staging row says so instead of pretending there is a second deployment."
+  },
   "monitoring": {
     "drill": {
       "ok": true,
