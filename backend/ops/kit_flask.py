@@ -36,6 +36,21 @@ def log(level: str, msg: str, **fields) -> None:
     print(json.dumps({"ts": _now(), "level": level, "msg": msg, **fields}, ensure_ascii=False, default=str), flush=True)
 
 
+def _commit_id() -> str:
+    """The commit this build is running. Vercel sets one; elsewhere a COMMIT file written at deploy
+    time is the honest answer, and "dev" means nobody can attribute this build."""
+    for key in ("VERCEL_GIT_COMMIT_SHA", "GIT_COMMIT"):
+        value = os.environ.get(key)
+        if value:
+            return value[:12]
+    for candidate in (Path(__file__).resolve().parent.parent / "COMMIT", Path("COMMIT")):
+        try:
+            return candidate.read_text(encoding="utf-8").strip()[:12]
+        except Exception:  # noqa: BLE001 - no file is a normal answer
+            continue
+    return "dev"
+
+
 def install(app, *, app_name: str = "app", db_check=None, cache_check=None, demo_txn=None,
             status_file=None, status_page=None, errors_file=None, version: str | None = None) -> None:
     status_path = Path(status_file) if status_file else _DEFAULT_STATUS
@@ -83,7 +98,7 @@ def install(app, *, app_name: str = "app", db_check=None, cache_check=None, demo
             "status": "ok" if ok else "degraded",
             "app": app_name,
             "version": app_version,
-            "commit": (os.environ.get("VERCEL_GIT_COMMIT_SHA") or os.environ.get("GIT_COMMIT") or "dev")[:12],
+            "commit": _commit_id(),
             "uptimeSeconds": round(time.time() - STARTED_AT),
             "checks": checks,
             "requestId": getattr(request, "request_id", ""),
