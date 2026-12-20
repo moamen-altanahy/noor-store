@@ -75,8 +75,12 @@ which is a copy of `backend/` rather than a git checkout. The deploy is:
    and `ops/`, and leaves `instance/` (the live database) alone.
 3. `git -C /tmp/noor-src rev-parse HEAD > /home/moamenaltanahy/noor-store/COMMIT` so `/health` can name the
    commit it is running; PythonAnywhere sets no commit environment variable of its own.
-4. `cp /tmp/noor-src/status.json /home/moamenaltanahy/status.json` so the status page serves the CI numbers.
-5. Reload the web app from the Web tab.
+4. `mkdir -p /home/moamenaltanahy/noor-store/docs && cp /tmp/noor-src/docs/walkthrough-video.mp4 /home/moamenaltanahy/noor-store/docs/`
+   - the live host runs a copy of `backend/` only, so the recording lives in the app's own `docs/`
+   directory; without this step `/demo/video` answers 404 with the path it looked for.
+5. `cp /tmp/noor-src/status.json /home/moamenaltanahy/status.json` so the status page serves the CI numbers.
+6. Reload the web app from the Web tab, then check the body, not the status code:
+   `curl -s -o /dev/null -w '%{http_code} %{content_type} %{size_download}\n' https://moamenaltanahy.pythonanywhere.com/demo/video`
 
 Back up before a deploy: `cp -a noor-store noor-store.bak-<date>` and copy `instance/noor_store.db` alongside it.
 If the reload breaks the site, restore that directory and reload again.
