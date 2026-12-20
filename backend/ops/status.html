@@ -152,11 +152,12 @@
     ? ` · this page is served by build ${esc(buildCommit)}, the build after the one that measured these numbers (CI commits them back with a skip marker, so a deployment always trails its own numbers by one build)`
     : '';
   out.push(section(3, 'CI/CD and staging',
-    (s.commit ? 'deploys on push' : '—') + (stage.url ? ' · staging live' : ' · staging pending'),
+    (cfg.deployNote ? 'deployed by hand' : (s.commit ? 'deploys on push' : '—')) + (stage.url ? ' · staging live' : ' · staging pending'),
     `Numbers from commit <code>${esc(numbersCommit || '—')}</code>`
       + (buildCommit ? ` · build serving this page <code>${esc(buildCommit)}</code>` : '')
       + (s.generatedAt ? ` · ${esc(s.branch || 'main')} · generated ${esc(new Date(s.generatedAt).toISOString().replace('T', ' ').slice(0, 19))} UTC` : '')
       + lag
+      + (cfg.deployNote ? ` · deployment: ${esc(cfg.deployNote)}` : '')
       + ` · numbers read from: ${esc(numbersSource)}`
       + ' · staging: ' + (stage.url
         ? `a second deployment of the same code with its own database at <code>${esc(stage.url)}</code>`

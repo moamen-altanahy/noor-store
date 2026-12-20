@@ -17,3 +17,17 @@ depends on the host, so a move is a deployment change, not a code change.
 
 Handled by the Alerts workflow in `.github/workflows/alerts.yml`: every two hours it checks
 `/health` and the client-error count and opens an issue when either is wrong.
+
+## The pipeline cannot deploy on its own
+
+The deploy job needs a `PYTHONANYWHERE_API_TOKEN` repository secret. It does not have one, and the
+account owner could not complete the approval flow to store it. So the job fails on its credentials
+guard rather than passing without deploying, and the site is deployed by hand: clone the repo on
+the host, copy `backend/`, `docs/walkthrough-video.mp4` and `status-sections.json` into the app
+directory, write `COMMIT`, reload from the Web tab.
+
+To close it: add the token as a repository secret. The job then uploads the app through
+PythonAnywhere's API, reloads, and reads `/health` until the host reports the commit it just built.
+
+The status page's CI/CD row says this in words rather than showing "pending", so a reader knows the
+site is current by hand and why.

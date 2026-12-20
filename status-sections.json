@@ -72,5 +72,6 @@
   "media": {
     "caseStudy": "https://github.com/moamen-altanahy/noor-store/blob/main/docs/CASE-STUDY.md"
   },
-  "numbersUrl": "https://raw.githubusercontent.com/moamen-altanahy/noor-store/main/status.json"
+  "numbersUrl": "https://raw.githubusercontent.com/moamen-altanahy/noor-store/main/status.json",
+  "deployNote": "deployed by hand through a PythonAnywhere console, because this pipeline cannot deploy without a PYTHONANYWHERE_API_TOKEN secret and none is set. The deploy job fails on a guard rather than passing without deploying. Known gap, recorded in docs/KNOWN-GAPS.md."
 }
