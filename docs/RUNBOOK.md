@@ -65,7 +65,18 @@ drill result is recorded in `status.json` for this project; the copy is the only
 | Stock negative | should be impossible: the order route checks and writes in one transaction | capture the order id; treat as a bug |
 | Invoice shows a new price | the order line lost its stored price | check `order_items`; treat as a bug |
 
-## Deploying to PythonAnywhere (the live host)
+## Deploying (the pipeline does it)
+
+CI deploys. On a push to `main`, after the tests pass, the `deploy` job uploads the app to the
+host through PythonAnywhere's API and reloads the web app, then asks the live site which commit it
+is running and fails unless it is the commit that was just built.
+
+It needs one repository secret, `PYTHONANYWHERE_API_TOKEN`, and two repository variables,
+`PYTHONANYWHERE_USER` and `PYTHONANYWHERE_DOMAIN`. The token is on the host's Account page under
+"API token", or in a console as `$API_TOKEN`. Without the secret the job fails on purpose: a green
+run that deployed nothing would be worse than a red one.
+
+## Deploying by hand (when the pipeline is unavailable)
 
 The live app at https://moamenaltanahy.pythonanywhere.com runs from `/home/moamenaltanahy/noor-store`,
 which is a copy of `backend/` rather than a git checkout. The deploy is:
