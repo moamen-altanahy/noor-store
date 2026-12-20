@@ -1,26 +1,37 @@
 {
   "generated": true,
-  "generatedAt": "2026-12-18T11:16:51.101896+00:00",
-  "commit": "3679a8a4c9a3ac14a673f6524535d4a837a4583f",
+  "generatedAt": "2026-12-20T01:03:12.261702+00:00",
+  "commit": "a663d8ccf4c46a2dfa4410563900119fb4333c13",
   "branch": "main",
-  "runId": "50283946068",
-  "runUrl": "https://github.com/moamen-altanahy/noor-store/actions/runs/50283946068",
+  "runId": "50562651596",
+  "runUrl": "https://github.com/moamen-altanahy/noor-store/actions/runs/50562651596",
+  "audit": {
+    "tool": "pip-audit",
+    "critical": 0,
+    "high": 0,
+    "moderate": 0,
+    "low": 0,
+    "total": 3,
+    "note": "pip-audit reports advisories without severity scores",
+    "at": "2026-12-20"
+  },
   "tests": {
-    "unit": 35,
+    "valid": true,
+    "unit": 36,
     "integration": 0,
     "e2e": 8,
-    "total": 43,
-    "passed": 43,
+    "total": 44,
+    "passed": 44,
     "failed": 0
   },
   "coverage": {
-    "statements": 82.79370952821462,
-    "branches": 82.79370952821462,
-    "functions": 82.79370952821462,
-    "lines": 82.79370952821462
+    "statements": 81.01694915254237,
+    "branches": 81.01694915254237,
+    "functions": 81.01694915254237,
+    "lines": 81.01694915254237
   },
   "load": {
-    "p95Ms": 60.9,
+    "p95Ms": 268.2,
     "requests": 200,
     "errors": 0,
     "rateLimited": 0
