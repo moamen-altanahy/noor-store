@@ -64,3 +64,19 @@ drill result is recorded in `status.json` for this project; the copy is the only
 | Dashboard revenue differs from the orders | a write bypassed the order route | cancel and re-place the order through the app |
 | Stock negative | should be impossible: the order route checks and writes in one transaction | capture the order id; treat as a bug |
 | Invoice shows a new price | the order line lost its stored price | check `order_items`; treat as a bug |
+
+## Deploying to PythonAnywhere (the live host)
+
+The live app at https://moamenaltanahy.pythonanywhere.com runs from `/home/moamenaltanahy/noor-store`,
+which is a copy of `backend/` rather than a git checkout. The deploy is:
+
+1. `git clone --depth 1 https://github.com/moamen-altanahy/noor-store.git /tmp/noor-src` on the host.
+2. `cp -a /tmp/noor-src/backend/. /home/moamenaltanahy/noor-store/` - this copies code, templates, static
+   and `ops/`, and leaves `instance/` (the live database) alone.
+3. `git -C /tmp/noor-src rev-parse HEAD > /home/moamenaltanahy/noor-store/COMMIT` so `/health` can name the
+   commit it is running; PythonAnywhere sets no commit environment variable of its own.
+4. `cp /tmp/noor-src/status.json /home/moamenaltanahy/status.json` so the status page serves the CI numbers.
+5. Reload the web app from the Web tab.
+
+Back up before a deploy: `cp -a noor-store noor-store.bak-<date>` and copy `instance/noor_store.db` alongside it.
+If the reload breaks the site, restore that directory and reload again.
