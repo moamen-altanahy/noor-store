@@ -1,60 +1,66 @@
-# Runbook — Noor Store: Online Store with Live Accounting
+# Runbook — Noor Store
 
-## Run it locally
+## 1. Check the service
 
 ```bash
-pip install -r requirements.txt
-python backend/app.py
+curl -s https://moamenaltanahy.pythonanywhere.com/healthz | jq .
+curl -s https://moamenaltanahy.pythonanywhere.com/status.json | jq '.tests, .load'
 ```
 
-Then open http://127.0.0.1:5000/health — it answers `{"status":"ok"}` when the database is reachable.
+`/healthz` checks the database; `/status.json` carries the numbers the last CI run wrote, and `/status` renders them.
 
-## Environment
+## 2. Run it locally
+
+```bash
+pip install -r requirements-dev.txt
+python -m backend.seed              # catalogue and a few orders
+flask --app backend.app run         # or: python backend/app.py, on http://127.0.0.1:5000
+```
+
+## 3. Environment
 
 | Variable | Meaning |
 | --- | --- |
-| `PORT` | Port the app listens on |
-| `DATABASE_URL` | Database connection string where the project uses a server |
-| `RATE_LIMIT` / `WRITE_LIMIT_PER_HOUR` | Per-client request budgets |
-| `GIT_COMMIT` | Commit shown on `/health`; CI sets it |
-| `APP_VERSION` | Version shown on `/health` |
+| `DATABASE_URL` / app config | database location; the deployed copy uses a database file |
+| `SECRET_KEY` | session signing secret |
+| `RATE_LIMIT` | request budget |
+| `APP_VERSION` | reported on `/healthz` |
 
-## Tests
+## 4. Tests, the way CI runs them
 
 ```bash
-python -m pytest -q
-node scripts/load-test.mjs        # p95 against a running copy
+pytest -q                     # unit and API tests with coverage
+python tests/e2e.py           # end-to-end against a running app
+node scripts/load-test.mjs    # 200 requests
+python status_report.py       # writes status.json
 ```
 
-## Deploy
+## 5. Deploy
 
-This app runs on PythonAnywhere's free tier, which has no push-to-deploy. The workflow has a `deploy` job
-that pulls and reloads through PythonAnywhere's API when `PYTHONANYWHERE_API_TOKEN`, `PYTHONANYWHERE_USER`
-and `PYTHONANYWHERE_DOMAIN` are set as repository secrets; without them it prints the manual steps and
-does not pretend to have deployed anything.
+The live copy runs on PythonAnywhere: pull the branch into the web app's directory, press Reload in the Web tab, then check `/healthz` and
+`/status.json`. On the free plan the app also needs its monthly "Run until 1 month from today" click, or the site is taken offline until
+someone presses it.
 
-Manual reload (the documented path on the free tier):
+## 6. Rollback
 
-1. Open a Bash console for the account and run `cd ~/noor-store && git pull`.
-2. Web tab, then Reload for `moamenaltanahy.pythonanywhere.com`.
-3. Check `https://moamenaltanahy.pythonanywhere.com/health` answers 200 and `/status.json` shows the new
-   commit.
+Revert the commit, pull it on the host and reload. Orders and the journal live in the database file, so a code rollback does not undo a sale;
+a wrong sale is corrected by cancelling it through the admin route, which reverses stock and revenue.
 
-The free tier also stops the web app unless "Run until 1 month from today" is clicked once a month; the
-`uptimeSeconds` on `/health` shows how long ago it last restarted.
+## 7. Backup and restore
 
-## Rollback
+Take a copy of the database file from the host (PythonAnywhere's Files tab), or export it with the app's own backup route when present. No
+drill result is recorded in `status.json` for this project; the copy is the only backup that exists.
 
-Revert the bad commit on `main` and push. The host redeploys the previous commit; `status.json` follows it,
-so the status page always describes the code that is serving.
+## 8. When something looks wrong
 
-## Restore from backup
+1. `GET /healthz` — the database check.
+2. `GET /api/products` — an empty catalogue means the seed did not run.
+3. `GET /status` — the last run's numbers and the run link.
+4. The admin dashboard — orders, stock and revenue; a cancelled order should show a reversal in both.
 
-SQLite: copy the database file from the last backup and verify with a count of orders, invoices and journal lines. The app also seeds a starter store on an empty database, so a fresh file is a valid starting point.
-
-## When something looks wrong
-
-1. `curl -s <url>/health` — 503 means a dependency is down; the body names which one.
-2. `<url>/status` — the numbers from the last CI run, including the run link.
-3. Grep the log for the request id the user reported: `requestId=<id>`.
-4. `curl -s <url>/api/errors/summary` — the last client-side errors with their request ids.
+| Symptom | Likely cause | What to do |
+| --- | --- | --- |
+| Site offline | the free plan's monthly "run until" window expired | press the button in the Web tab |
+| Dashboard revenue differs from the orders | a write bypassed the order route | cancel and re-place the order through the app |
+| Stock negative | should be impossible: the order route checks and writes in one transaction | capture the order id; treat as a bug |
+| Invoice shows a new price | the order line lost its stored price | check `order_items`; treat as a bug |

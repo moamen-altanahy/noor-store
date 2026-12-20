@@ -1,43 +1,44 @@
-# Technical decisions — Noor Store: Online Store with Live Accounting
+# Technical decisions — Noor Store
 
-Each decision below is the one the running deployment actually takes, with the reason and the cost.
+## D-001 — The order and its accounting are one write
 
-## 1. Status numbers are generated files
+**Chosen.** `POST /api/orders` writes the order, its lines, the stock movement and the revenue entry in one transaction; a cancel
+reverses stock and revenue together.
+**Rejected.** A store that writes orders and a dashboard that computes revenue separately.
+**Why.** Two paths drift, and then the dashboard and the till disagree about the same day.
+**Cost.** Every order pays for the extra writes, and a bug in the journal blocks a sale.
 
-`status.json` is written by CI from the runner's own output and committed back with `[skip ci]`. A number
-typed into the page would be a claim; this is a measurement. The committed copy says `"generated": false`
-until a real run replaces it, so an unmeasured deployment is visible as one.
+## D-002 — Prices frozen at the time of the order
 
-## 2. One operations surface for every project
+**Chosen.** `order_items` keeps the unit price it was sold at.
+**Rejected.** Joining to the current product price when rendering an invoice.
+**Why.** A price change must not rewrite yesterday's invoice.
+**Cost.** A pricing mistake cannot be fixed retroactively, which is correct and occasionally annoying.
 
-`/health`, `/status`, `/status.json`, `/api/errors` and `/api/errors/summary` are the same shape in every
-project of the set, so a monitor, a load test and a reviewer only have to learn them once.
+## D-003 — A single-page build and a full version, both honest
 
-## 3. The access log is JSON lines on stdout
+**Chosen.** The repository carries a single-page build that runs in the browser, and the live link runs the full version with accounts
+and a database; the README says which is which.
+**Rejected.** Presenting the browser build as the product.
+**Why.** The browser build is useful as a preview and useless as a store; naming both keeps the claim honest.
+**Cost.** Two artefacts to keep in step, and a reader has to notice which link they opened.
 
-One object per request with the request id, method, path, status and duration. Any collector reads it
-without a parser, and the request id matches the one the user sees in an error message.
+## D-004 — Admin actions are routes, not a database console
 
-## 4. Error tracking is internal
+**Chosen.** Deliver, cancel, add and edit a product are admin routes with validation, a rate limit and an audit row.
+**Rejected.** Editing the database by hand when an order needs cancelling.
+**Why.** A cancellation has to reverse stock and revenue; a hand edit reverses neither.
+**Cost.** More code than a console, and the admin has to be logged in.
 
-The browser posts uncaught errors to `POST /api/errors`; the row keeps the message, stack, url, user agent
-and request id. The summary endpoint reports the count and the last few. No third-party account is needed
-and none is assumed, so the tracking works on any host.
+## D-005 — Numbers on the status page come from the run
 
-## 5. Rate limits are configuration
-
-The limit and window come from the environment (`RATE_LIMIT`, `WRITE_LIMIT_PER_HOUR`), so the CI run can
-raise them and the login and write routes keep their own tighter budgets.
-
-## 6. The invoice and the journal entry are one transaction
+**Chosen.** `status_report.py` writes `status.json` from the test, e2e and load outputs; `/status` renders it and `/status.json` serves it.
+**Rejected.** Typed numbers.
+**Why.** The page must describe the deployed code.
+**Cost.** CI needs write permission, and the commit carrying the numbers deploys.
 
 ## Limits of the free tier
 
-- The free PythonAnywhere host needs a monthly click to keep the web app running; the status page reports the uptime since the last restart.
-- SQLite with one process is the concurrency model; a multi-worker deployment would need Postgres for the same guarantees.
-
-## What is deliberately not here
-
-- No background worker, queue or cron that the hosting plan does not provide.
-- No claim of a global rate limit where the host runs several stateless instances.
-- No customer data, no real personal data and no shared credentials in the seed.
+- PythonAnywhere's free plan needs a monthly click to keep the app running; that is a host limit, not a bug in the app.
+- No restore drill recorded.
+- No staging deployment with its own database.

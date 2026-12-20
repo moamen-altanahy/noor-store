@@ -1,51 +1,63 @@
-# Architecture — Noor Store: Online Store with Live Accounting
+# Architecture — Noor Store with live accounting
 
-متجر نور: متجر إلكتروني بمحاسبة لحظية
+**What it is.** An online store where every order becomes an invoice and a revenue entry and moves stock, with a KPI dashboard
+next to it. The till and the books are the same rows, so the dashboard cannot disagree with the sales. There is a single-page
+build that runs in the browser and a full version with accounts and a database at the live link.
 
-## What it does
+**Live.** https://moamenaltanahy.pythonanywhere.com · **Code.** https://github.com/moamen-altanahy/noor-store
 
-An online store where placing an order writes the invoice and the double-entry journal in the same transaction, so the books and the shop can never disagree.
+## Components
 
-## Shape
+| Layer | Technology | Why |
+| --- | --- | --- |
+| App | Python in `backend/app.py` | storefront, checkout, invoice, admin and the dashboard in one small server |
+| Accounting | `backend/accounting.py` | the revenue entry, the stock movement and the KPI figures are computed from the orders |
+| Data | `backend/db.py`, `backend/seed.py` | one data layer, seeded with a catalogue and a few orders |
+| Security | `backend/security.py`, `backend/ratelimit.py`, `backend/validation.py`, `backend/http_hardening.py` | accounts, sessions, rate limits, input validation and headers, once for every route |
+| API docs | `backend/openapi.py` | the routes are documented at `/docs`, with the schema at `/openapi.json` |
+| Hosting | PythonAnywhere (free plan) | a Python host that runs the app with a real database file |
 
-- Runtime: Python 3.10, Flask, SQLite, Jinja templates
-- Entry points: backend/app.py (create_app), backend/templates/ (pages), backend/static/ (JS and images)
-- Data: SQLite: products, orders, invoices, journal entries and lines, payments, stock movements, users
-- Operations endpoints added by the production kit: `GET /health`, `GET /status`, `GET /status.json`,
-  `POST /api/errors`, `GET /api/errors/summary`.
+## Store rules
 
-## Request path
+```
+catalog        products with price, stock and a description
+checkout       POST /api/orders writes the order, its lines, the stock movement and the revenue entry
+invoice        /invoice/<id> shows the order as an invoice
+admin          deliver or cancel an order, add or edit a product; a cancel reverses stock and revenue
+dashboard      KPIs computed from the orders, not typed in
+```
 
-1. A request arrives with (or is given) an `X-Request-ID`. Every response carries it back.
-2. Security headers are set once, in one place, before any route runs.
-3. Writes pass a per-client rate limit whose budget comes from the environment, so CI can raise it.
-4. The route validates its input, runs its query or transaction, and answers JSON.
-5. The access log writes one JSON object per line: timestamp, level, request id, method, path, status, duration.
-6. An unexpected failure answers a JSON error with the request id and logs the stack under the same id, so a
-   user's screenshot can be traced to one log line.
+## Data model
+
+| Table | Carries |
+| --- | --- |
+| `products` | name, price, stock, description |
+| `orders` | customer, status, totals, created at |
+| `order_items` | product, quantity, unit price at the time of the order |
+| `journal_entries` | the revenue entry behind each order, and the reversal on cancel |
+| `users`, `sessions` | admin accounts and their sessions |
+| `audit_log`, `error_events` | writes with the request id, and browser errors |
+
+Invariants: an order keeps the price it was placed at; cancelling reverses stock and revenue together; the dashboard figures come from
+the orders and the journal, never from a stored total.
 
 ## Routes
 
-- `GET /`
-- `POST /cart/add`
-- `POST /checkout`
-- `GET /admin`
-- `GET /admin/invoices`
-- `GET /docs`
-- `GET /healthz`
+- `GET /` the storefront, `GET /store`, `GET /api/products`, `POST /api/orders`, `GET /invoice/<id>`
+- `GET /admin`, `POST /admin/orders/<id>/cancel`, `POST /admin/orders/<id>/deliver`, `POST /admin/products`,
+  `POST /admin/products/<id>`
+- `GET /healthz`, `GET /status`, `GET /status.json`, `GET /docs`, `GET /openapi.json`, `GET /logout`
 
-## Where the numbers on /status come from
+## Where the numbers on the status page come from
 
-`.github/workflows/ci.yml` runs the test suite with coverage, starts the app, runs the end-to-end checks and
-the load test, then `scripts/status-report.mjs` (or `status_report.py`) writes `status.json` from those
-outputs and commits it back with `[skip ci]`. The deployed app serves that file at `/status.json` and renders
-it at `/status`. No number on that page is typed by hand.
+CI runs the pytest suite with coverage, runs the end-to-end checks against the started app, runs the load test (200 requests) and
+`status_report.py` writes `status.json`, which `/status` renders and `/status.json` serves. The committed run records 43 tests passed,
+0 failed, coverage of 82.79% statements and a p95 of 60.9 ms over 200 requests with 0 errors.
 
-## Health
+## Known limits
 
-`/health` checks the dependencies the app cannot work without (the database, and the cache where there is
-one) and answers 200 when they respond, 503 when one does not. It never needs a login, so a monitor can call it.
-
-## Limits of the free tier
-
-See `docs/DECISIONS.md`, section "Limits of the free tier".
+- The free PythonAnywhere plan takes the web app offline unless its monthly "run until 1 month from today" button is pressed; the site
+  is not always-on by itself.
+- No restore drill recorded in `status.json`.
+- The catalogue and the orders are demo data, not a real shop's.
+- No staging deployment with its own database.
