@@ -24,7 +24,13 @@
     "label": "starter store, products, chart of accounts"
   },
   "staging": {},
-  "monitoring": {},
+  "monitoring": {
+    "drill": {
+      "ok": true,
+      "summary": "backup and restore drill run 2026-12-20T00:04:09Z: 10 tables and 313 rows in the live database, identical after restoring the backup into a scratch file",
+      "log": "https://github.com/moamen-altanahy/noor-store/raw/main/docs/restore-drill.json"
+    }
+  },
   "demo": {
     "rateLimit": {
       "path": "/demo/limited",

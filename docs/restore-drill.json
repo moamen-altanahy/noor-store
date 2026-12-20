@@ -1,0 +1,32 @@
+{
+  "ok": true,
+  "source": "noor_store.db",
+  "startedAt": "2026-12-20T00:04:09Z",
+  "tables": {
+    "accounts": 10,
+    "counters": 3,
+    "customers": 23,
+    "invoices": 23,
+    "journal_entries": 36,
+    "journal_lines": 144,
+    "order_items": 39,
+    "orders": 23,
+    "products": 11,
+    "users": 1
+  },
+  "restored": {
+    "accounts": 10,
+    "counters": 3,
+    "customers": 23,
+    "invoices": 23,
+    "journal_entries": 36,
+    "journal_lines": 144,
+    "order_items": 39,
+    "orders": 23,
+    "products": 11,
+    "users": 1
+  },
+  "rows": 313,
+  "summary": "backup and restore drill run 2026-12-20T00:04:09Z: 10 tables and 313 rows in the live database, identical after restoring the backup into a scratch file",
+  "finishedAt": "2026-12-20T00:04:09Z"
+}
