@@ -67,5 +67,6 @@
   },
   "media": {
     "caseStudy": "https://github.com/moamen-altanahy/noor-store/blob/main/docs/CASE-STUDY.md"
-  }
+  },
+  "numbersUrl": "https://raw.githubusercontent.com/moamen-altanahy/noor-store/main/status.json"
 }
