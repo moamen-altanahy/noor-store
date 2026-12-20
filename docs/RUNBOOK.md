@@ -90,6 +90,9 @@ which is a copy of `backend/` rather than a git checkout. The deploy is:
    - the live host runs a copy of `backend/` only, so the recording lives in the app's own `docs/`
    directory; without this step `/demo/video` answers 404 with the path it looked for.
 5. `cp /tmp/noor-src/status.json /home/moamenaltanahy/status.json` so the status page serves the CI numbers.
+   Also `cp /tmp/noor-src/status-sections.json /home/moamenaltanahy/noor-store/status-sections.json`:
+   the app reads its section text and reasons from its own directory, and without this file the page
+   falls back to generic wording and every project-specific reason disappears.
 6. Reload the web app from the Web tab, then check the body, not the status code:
    `curl -s -o /dev/null -w '%{http_code} %{content_type} %{size_download}\n' https://moamenaltanahy.pythonanywhere.com/demo/video`
 
