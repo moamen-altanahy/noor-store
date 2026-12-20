@@ -14,6 +14,7 @@ import os
 import re
 import secrets
 import time
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -24,6 +25,8 @@ _SAFE_ID = re.compile(r"^[A-Za-z0-9._-]{8,64}$")
 STARTED_AT = time.time()
 _ROOT = Path(__file__).resolve().parent.parent
 _DEFAULT_STATUS = _ROOT / "status.json"
+# The portfolio report pages read these public endpoints from the browser.
+_ALLOW_ORIGIN = "https://moamen-altanahy.github.io"
 _DEFAULT_PAGE = Path(__file__).resolve().parent / "status.html"
 _DEFAULT_ERRORS = Path(os.environ.get("ERROR_SINK_FILE", "/tmp/client-errors.jsonl"))
 
@@ -49,6 +52,34 @@ def _commit_id() -> str:
         except Exception:  # noqa: BLE001 - no file is a normal answer
             continue
     return "dev"
+
+
+
+def _fresh_status_body(status_path: Path) -> str:
+    """Read the numbers from the branch at request time, as the page does, and fall back to the
+    baked copy. An endpoint answering a stale file while the page answers fresh numbers is a
+    difference nobody can explain."""
+    baked = (status_path.read_text(encoding="utf-8") if status_path.exists()
+             else json.dumps({"generated": False, "note": "written by CI"}))
+    url = None
+    try:
+        cfg = json.loads((status_path.parent / "status-sections.json").read_text(encoding="utf-8"))
+        url = cfg.get("numbersUrl")
+    except Exception:  # noqa: BLE001 - no config means the baked copy is all there is
+        url = None
+    if not url:
+        return baked
+    try:
+        request = urllib.request.Request(url, headers={"User-Agent": "status-endpoint"})
+        with urllib.request.urlopen(request, timeout=2.0) as answer:
+            parsed = json.loads(answer.read().decode("utf-8"))
+        body = parsed.get("ci") if isinstance(parsed.get("ci"), dict) and parsed["ci"].get("tests") else parsed
+        if not isinstance(body, dict) or not body.get("tests"):
+            return baked
+        body["source"] = "branch"
+        return json.dumps(body, ensure_ascii=False)
+    except Exception:  # noqa: BLE001 - the baked copy is the fallback and says so
+        return baked
 
 
 def install(app, *, app_name: str = "app", db_check=None, cache_check=None, demo_txn=None,
@@ -165,11 +196,9 @@ def install(app, *, app_name: str = "app", db_check=None, cache_check=None, demo
 
     @bp.get("/status.json")
     def status_json():
-        if status_path.exists():
-            response = app.response_class(status_path.read_text(encoding="utf-8"), mimetype="application/json")
-        else:
-            response = jsonify({"generated": False, "note": "written by CI"})
+        response = app.response_class(_fresh_status_body(status_path), mimetype="application/json")
         response.headers["Cache-Control"] = "no-cache"
+        response.headers["Access-Control-Allow-Origin"] = _ALLOW_ORIGIN
         return response
 
     @bp.get("/status-sections.json")
@@ -179,6 +208,7 @@ def install(app, *, app_name: str = "app", db_check=None, cache_check=None, demo
             return jsonify({})
         response = app.response_class(path.read_text(encoding="utf-8"), mimetype="application/json")
         response.headers["Cache-Control"] = "no-cache"
+        response.headers["Access-Control-Allow-Origin"] = _ALLOW_ORIGIN
         return response
 
     @bp.get("/status")
