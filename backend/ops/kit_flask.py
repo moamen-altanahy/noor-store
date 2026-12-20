@@ -131,6 +131,15 @@ def install(app, *, app_name: str = "app", db_check=None, cache_check=None, demo
         except Exception as exc:  # noqa: BLE001 - the failure is the demonstration
             return ({"error": str(exc)[:300]}, 500)
 
+    @bp.get("/demo/video")
+    def demo_video_route():
+        candidate = Path(__file__).resolve().parent.parent / "docs" / "walkthrough-video.mp4"
+        if not candidate.exists():
+            return ({"error": "no recording for this project yet",
+                     "expected": "docs/walkthrough-video.mp4"}, 404)
+        from flask import send_file
+        return send_file(str(candidate), mimetype="video/mp4")
+
     @bp.get("/demo/limited")
     def demo_limited():
         from flask import request as _r
