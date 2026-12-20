@@ -40,5 +40,5 @@ and a database; the README says which is which.
 ## Limits of the free tier
 
 - PythonAnywhere's free plan needs a monthly click to keep the app running; that is a host limit, not a bug in the app.
-- No restore drill recorded.
-- No staging deployment with its own database.
+- A restore drill runs and its report is committed: `scripts/restore-drill.py` restores a backup into a scratch database and compares every table's row count; the last run compared 10 tables and 313 rows and they matched (`docs/restore-drill.json`).
+- No staging deployment is live yet: the branch and the Vercel project exist and the deploy is scheduled.

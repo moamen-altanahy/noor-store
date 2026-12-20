@@ -45,8 +45,7 @@ says so instead of letting the site look broken.
 
 ## What is deliberately not there
 
-No payment processing and no shipping integration: the store ends at the invoice. No multi-currency. No restore drill recorded, and no
-staging deployment with its own database.
+No payment processing and no shipping integration: the store ends at the invoice. No multi-currency. A restore drill runs and its report is committed at `docs/restore-drill.json`.
 
 ---
 

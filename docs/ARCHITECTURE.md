@@ -58,6 +58,6 @@ CI runs the pytest suite with coverage, runs the end-to-end checks against the s
 
 - The free PythonAnywhere plan takes the web app offline unless its monthly "run until 1 month from today" button is pressed; the site
   is not always-on by itself.
-- No restore drill recorded in `status.json`.
+- A restore drill runs and its report is committed: `scripts/restore-drill.py` restores a backup into a scratch database and compares every table's row count; the last run compared 10 tables and 313 rows and they matched (`docs/restore-drill.json`).
 - The catalogue and the orders are demo data, not a real shop's.
-- No staging deployment with its own database.
+- No staging deployment is live yet: the branch and the Vercel project exist and the deploy is scheduled.
