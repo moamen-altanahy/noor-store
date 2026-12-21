@@ -73,5 +73,12 @@
     "caseStudy": "https://github.com/moamen-altanahy/noor-store/blob/main/docs/CASE-STUDY.md"
   },
   "numbersUrl": "https://raw.githubusercontent.com/moamen-altanahy/noor-store/main/status.json",
-  "deployNote": "deployed by hand through a PythonAnywhere console, because this pipeline cannot deploy without a PYTHONANYWHERE_API_TOKEN secret and none is set. The deploy job fails on a guard rather than passing without deploying. Known gap, recorded in docs/KNOWN-GAPS.md."
+  "deployNote": "deployed by hand through a PythonAnywhere console, because this pipeline cannot deploy without a PYTHONANYWHERE_API_TOKEN secret and none is set. The deploy job fails on a guard rather than passing without deploying. Known gap, recorded in docs/KNOWN-GAPS.md.",
+  "limits": [
+    "The numbers above come from the CI run at the commit named in the tests row, not from the request that served this page. CI commits them back after the build, so a deployment can trail its own numbers by one build.",
+    "Free tier only: there is no uptime SLA, and the first request after an idle period can take seconds while the function starts.",
+    "The deployment quota is shared across all 22 projects and can be exhausted. On 21 December 2026 it was, and new builds were refused with no warning on the site.",
+    "This runs on PythonAnywhere's free tier, which allows one web app, so there is no second (staging) deployment. The staging row is Pending because of that limit, not because it was skipped.",
+    "Deployment is by hand, not from CI: the pipeline stops at a credentials guard rather than pretending it deployed. The commit shown is the one that was uploaded."
+  ]
 }
