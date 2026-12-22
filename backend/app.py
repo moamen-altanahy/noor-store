@@ -399,10 +399,30 @@ def register_routes(app):
             products=products,
         )
 
+    GUEST_EMAIL = "guest@noorstore.app"
+
+    def is_guest():
+        """The published demo account is a window, not a workshop.
+
+        His portfolio prints its credentials, so anyone can sign in as this account. A visitor who
+        can add products and cancel orders is not seeing a demo, they are changing one for the next
+        person — and the data stops being believable. Every write refuses, cleanly and with a reason.
+        """
+        user = current_user()
+        return bool(user) and str(user["email"]).lower() == GUEST_EMAIL
+
+    def refuse_guest():
+        # 403 rather than a redirect: the refusal has to be readable by someone testing the demo.
+        return jsonify({"error": "the demo account is read-only",
+                        "detail": "sign up for your own store to add products or change orders",
+                        "account": GUEST_EMAIL}), 403
+
     @app.post("/admin/orders/<int:order_id>/cancel")
     @login_required
     @rate_limit("admin_write", 60, 60)
     def admin_cancel(order_id):
+        if is_guest():
+            return refuse_guest()
         try:
             accounting.cancel_order(get_db(), current_user()["id"], order_id)
             flash("اتلغى الطلب، ورجع المخزون، والقيود اتعكست")
@@ -414,6 +434,8 @@ def register_routes(app):
     @login_required
     @rate_limit("admin_write", 60, 60)
     def admin_deliver(order_id):
+        if is_guest():
+            return refuse_guest()
         try:
             accounting.mark_delivered(get_db(), current_user()["id"], order_id)
             flash("تم تسليم الطلب وتحصيل قيمته")
@@ -421,10 +443,39 @@ def register_routes(app):
             flash(exc.message)
         return redirect(url_for("admin"))
 
+    @app.post("/demo/reset")
+    def demo_reset():
+        """Put the demo account back to the state a visitor should find it in.
+
+        A demo that anyone can change needs a way back that actually runs. This deletes the demo
+        account's own rows and re-seeds them from the same seed the store shipped with — nothing
+        of anyone else's data is touched, and the published credentials keep working.
+        """
+        user = current_user()
+        if not user or str(user["email"]).lower() != GUEST_EMAIL:
+            return jsonify({"error": "the demo reset only works for the demo account",
+                            "account": GUEST_EMAIL}), 403
+        conn = get_db()
+        with accounting.transaction(conn):
+            # ON DELETE CASCADE takes the demo account's products, orders, invoices and journal
+            # rows with it; no other account's data is in scope.
+            conn.execute("DELETE FROM users WHERE id = ?", (user["id"],))
+        session.clear()
+        new_id = seed_data.ensure_starter_store(conn)
+        counts = {}
+        for table in ("products", "orders", "customers", "invoices"):
+            counts[table] = conn.execute(
+                "SELECT count(*) AS n FROM %s WHERE user_id = ?" % table, (new_id,)
+            ).fetchone()["n"]
+        return jsonify({"reset": True, "account": GUEST_EMAIL, "rows": counts,
+                        "note": "the demo was rebuilt from its seed; sign in again with the same credentials"})
+
     @app.post("/admin/products")
     @login_required
     @rate_limit("admin_write", 60, 60)
     def admin_add_product():
+        if is_guest():
+            return refuse_guest()
         user = current_user()
         conn = get_db()
         try:
@@ -454,6 +505,8 @@ def register_routes(app):
     @login_required
     @rate_limit("admin_write", 60, 60)
     def admin_update_product(product_id):
+        if is_guest():
+            return refuse_guest()
         user = current_user()
         conn = get_db()
         product = conn.execute(
