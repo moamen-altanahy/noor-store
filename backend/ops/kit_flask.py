@@ -83,7 +83,8 @@ def _fresh_status_body(status_path: Path) -> str:
 
 
 def install(app, *, app_name: str = "app", db_check=None, cache_check=None, demo_txn=None,
-            status_file=None, status_page=None, errors_file=None, version: str | None = None) -> None:
+            status_file=None, status_page=None, errors_file=None, version: str | None = None,
+            db_info=None) -> None:
     status_path = Path(status_file) if status_file else _DEFAULT_STATUS
     page_path = Path(status_page) if status_page else _DEFAULT_PAGE
     errors_path = Path(errors_file) if errors_file else _DEFAULT_ERRORS
@@ -124,6 +125,17 @@ def install(app, *, app_name: str = "app", db_check=None, cache_check=None, demo
         for name, fn in (("db", db_check), ("cache", cache_check)):
             if fn is not None:
                 checks[name] = _check(fn)
+            else:
+                checks[name] = {"ok": True, "checked": False, "ms": 0.0,
+                                "detail": "not checked: nothing configured to check"}
+        if db_info is not None:
+            # What the connection actually is, asked of the connection itself: engine, host,
+            # database and schema. The status page shows these words, so a claim that the data is
+            # in Postgres is the same bytes as the proof.
+            try:
+                checks["db"].update(db_info())
+            except Exception as exc:  # noqa: BLE001
+                checks["db"]["info_error"] = str(exc)[:200]
         ok = all(c["ok"] for c in checks.values())
         return jsonify({
             "status": "ok" if ok else "degraded",

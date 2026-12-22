@@ -1,8 +1,90 @@
 """Database layer for Noor Store.
 
-SQLite schema and connection helpers. Every query uses parameter binding.
+One seam for both engines: SQLite locally, Postgres in a deployment, chosen by DATABASE_URL.
+Every query uses parameter binding; the seam translates the SQLite placeholders the app was
+written with, so the queries themselves did not have to change.
 """
+import os
+import re
 import sqlite3
+
+DATABASE_URL = os.environ.get("DATABASE_URL", "")
+
+
+def using_postgres():
+    return DATABASE_URL.startswith(("postgres://", "postgresql://"))
+
+
+_AUTOINC = re.compile(r"INTEGER\s+PRIMARY\s+KEY\s+AUTOINCREMENT", re.I)
+
+
+def _to_pg(sql):
+    """SQLite's `?` and AUTOINCREMENT become Postgres's `%s` and SERIAL. Nothing else changes."""
+    return _AUTOINC.sub("SERIAL PRIMARY KEY", sql).replace("?", "%s")
+
+
+class PgCursor:
+    def __init__(self, cur):
+        self._cur = cur
+
+    def fetchone(self):
+        return self._cur.fetchone()
+
+    def fetchall(self):
+        return self._cur.fetchall()
+
+    @property
+    def rowcount(self):
+        return self._cur.rowcount
+
+    @property
+    def lastrowid(self):
+        row = self._cur.fetchone() if self._cur.description and self._cur.description[0].name == "id" else None
+        return row["id"] if row else None
+
+
+class PgConnection:
+    """Enough of sqlite3.Connection for this app: execute, executescript, commit, rollback, close.
+
+    Rows come back as dicts, which is what sqlite3.Row already gave the callers, so `row["name"]`
+    keeps working on both engines."""
+
+    def __init__(self, conn):
+        self._con = conn
+
+    def execute(self, sql, params=()):
+        cur = self._con.cursor()
+        cur.execute(_to_pg(sql), tuple(params) if params else None)
+        return cur
+
+    def executescript(self, script):
+        for stmt in [x.strip() for x in script.split(";")]:
+            if not stmt or stmt.upper().startswith("PRAGMA"):
+                continue   # PRAGMAs are SQLite-only; skipping them is the port
+            cur = self._con.cursor()
+            cur.execute(_to_pg(stmt))
+
+    def commit(self):
+        self._con.commit()
+
+    def rollback(self):
+        self._con.rollback()
+
+    def close(self):
+        self._con.close()
+
+
+def connect(path=None):
+    """A connection to whichever engine DATABASE_URL names, or to the SQLite file."""
+    if using_postgres():
+        import psycopg
+        from psycopg.rows import dict_row
+        con = psycopg.connect(DATABASE_URL, autocommit=True, row_factory=dict_row)
+        return PgConnection(con)
+    conn = sqlite3.connect(path, timeout=15, isolation_level=None)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    return conn
 
 SCHEMA = """
 PRAGMA journal_mode = WAL;
@@ -128,7 +210,7 @@ def connect(path):
     return conn
 
 
-def init_db(path):
+def init_db(path=None):
     conn = connect(path)
     try:
         conn.executescript(SCHEMA)
