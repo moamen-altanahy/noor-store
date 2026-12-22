@@ -130,9 +130,14 @@
 
   // Row 1 of his list: the page is a window on a real database and a real API, never a data file.
   out.push(section(1, 'Real database and a real API',
-    data.engine || '—',
+    (build && build.checks && build.checks.db && build.checks.db.engine)
+      ? build.checks.db.engine + (build.checks.db.host ? ' at ' + build.checks.db.host : '')
+      : (data.engine || '—'),
     data.engine
-      ? `${esc(data.detail || '')} This page holds no data file and no hard-coded rows: every figure below is served from that database through the app's own API${data.api ? ' (<code>' + esc(data.api) + '</code>)' : ''}.`
+      ? `${esc(data.detail || '')} This page holds no data file and no hard-coded rows: every figure below is served from that database through the app's own API${data.api ? ' (<code>' + esc(data.api) + '</code>)' : ''}`
+        + ((build && build.checks && build.checks.db && build.checks.db.engine)
+            ? ` The engine and host above are read from the live connection at request time, not typed into this page${build.checks.db.database ? ` (database <code>${esc(build.checks.db.database)}</code>, schema <code>${esc(build.checks.db.schema || '')}</code>)` : ''}.`
+            : '')
       : (data.reason || 'No database and API behind this page yet.'),
     (data.evidence || []), data.engine ? 'done' : 'pending'));
 

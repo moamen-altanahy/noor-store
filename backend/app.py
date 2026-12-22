@@ -42,7 +42,11 @@ def create_app(db_path=None):
     app.config["SESSION_COOKIE_HTTPONLY"] = True
     app.config["MAX_CONTENT_LENGTH"] = 1 * 1024 * 1024
 
-    os.makedirs(os.path.dirname(app.config["DATABASE"]), exist_ok=True)
+    if not dbm.using_postgres():
+        # Only a SQLite deployment needs a directory. On a serverless host the bundle is read-only
+        # and the data lives in Postgres, so creating one would fail at import and take the site
+        # down before a single request was handled.
+        os.makedirs(os.path.dirname(app.config["DATABASE"]), exist_ok=True)
     dbm.init_db(app.config["DATABASE"])
     conn = dbm.connect(app.config["DATABASE"])
     try:
@@ -67,8 +71,27 @@ def create_app(db_path=None):
 
     from demo_probe import rollback_probe
 
+    def db_info():
+        """Ask the live connection what it is: engine, host, database, schema.
+
+        The status page shows these words, so a claim that the data is in Postgres is the same
+        bytes as the proof, read from the server at request time rather than typed into a file."""
+        conn = dbm.connect(app.config["DATABASE"])
+        try:
+            if dbm.using_postgres():
+                row = conn.execute(
+                    "SELECT current_database() AS db, current_schema() AS schema, "
+                    "inet_server_addr()::text AS host, version() AS version").fetchone()
+                return {"engine": "PostgreSQL", "host": row["host"], "database": row["db"],
+                        "schema": row["schema"], "server_version": str(row["version"]).split(" ")[1]}
+            return {"engine": "SQLite", "host": "the file on this host",
+                    "database": os.path.basename(app.config["DATABASE"]), "schema": "main"}
+        finally:
+            conn.close()
+
     kit_flask.install(app, app_name="Noor Store", db_check=_db_ok,
                       status_file=os.path.join(BASE_DIR, "..", "status.json"),
+                      db_info=db_info,
                       demo_txn=lambda: rollback_probe(app.config["DATABASE"]))
     return app
 
