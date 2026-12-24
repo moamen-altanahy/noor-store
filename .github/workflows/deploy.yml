@@ -1,0 +1,123 @@
+name: Deploy
+
+# Putting the app on the PythonAnywhere host is its own workflow, so that a missing credential is
+# reported as "no deploy happened" instead of turning a passing test suite into a red build. This
+# workflow runs after the CI workflow finishes on main and only when it succeeded: tests still gate
+# the deploy. With the credentials absent it skips, and says so, rather than failing.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: deploy-pythonanywhere
+  cancel-in-progress: false
+
+jobs:
+  credentials:
+    runs-on: ubuntu-latest
+    outputs:
+      present: ${{ steps.check.outputs.present }}
+    env:
+      PA_TOKEN: ${{ secrets.PYTHONANYWHERE_API_TOKEN }}
+      PA_USER: ${{ vars.PYTHONANYWHERE_USER }}
+      PA_DOMAIN: ${{ vars.PYTHONANYWHERE_DOMAIN }}
+    steps:
+      - name: Look for the three deployment credentials
+        id: check
+        run: |
+          set -uo pipefail
+          if [ -n "${PA_TOKEN:-}" ] && [ -n "${PA_USER:-}" ] && [ -n "${PA_DOMAIN:-}" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+            echo "The three credentials are set, so the deploy job will run."
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No deployment credentials (the PYTHONANYWHERE_API_TOKEN secret, or the PYTHONANYWHERE_USER / PYTHONANYWHERE_DOMAIN variables), so nothing is deployed and this workflow skips instead of failing. The CI workflow is the one that says whether the code is good. docs/RUNBOOK.md says how the token is created."
+          fi
+
+  deploy:
+    needs: credentials
+    if: needs.credentials.outputs.present == 'true' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    env:
+      PA_USER: ${{ vars.PYTHONANYWHERE_USER }}
+      PA_DOMAIN: ${{ vars.PYTHONANYWHERE_DOMAIN }}
+      WANT_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      # The numbers CI measured and committed. When this workflow is started by hand there is no CI
+      # run to read them from, and the copy committed on the branch is the one that goes out.
+      - uses: actions/download-artifact@v4
+        if: github.event_name == 'workflow_run'
+        continue-on-error: true
+        with:
+          name: status-numbers
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Refuse to call this a deployment without credentials
+        env:
+          PA_TOKEN: ${{ secrets.PYTHONANYWHERE_API_TOKEN }}
+        run: |
+          if [ -z "$PA_TOKEN" ] || [ -z "$PA_USER" ] || [ -z "$PA_DOMAIN" ]; then
+            echo "::error::The deployment credentials are missing (the PYTHONANYWHERE_API_TOKEN secret, or the PYTHONANYWHERE_USER / PYTHONANYWHERE_DOMAIN variables). Without them this job cannot put the code on the host, and a green run here would be a lie: the site would keep serving the old build. Add the three repository secrets; docs/RUNBOOK.md says how the token is created."
+            exit 1
+          fi
+
+      - name: Upload the app to the host
+        env:
+          PA_TOKEN: ${{ secrets.PYTHONANYWHERE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          BASE="https://www.pythonanywhere.com/api/v0/user/$PA_USER"
+          AUTH="Authorization: Token $PA_TOKEN"
+          n=0
+          upload() {  # upload <local file> <path on the host, under the home directory>
+            code=$(curl -sS -o /tmp/pa-out -w '%{http_code}' -X POST \
+              "$BASE/files/path/home/$PA_USER/$2" -H "$AUTH" -F "content=@$1")
+            case "$code" in
+              200|201) ;;
+              *) echo "::error::upload of $2 failed with $code"; cat /tmp/pa-out; exit 1 ;;
+            esac
+            n=$((n+1))
+            if [ $((n % 30)) -eq 0 ]; then sleep 60; fi   # the API allows 40 requests a minute
+          }
+          # the app directory on the host is a copy of backend/, not a git checkout
+          while IFS= read -r f; do
+            upload "$f" "noor-store/${f#backend/}"
+          done < <(git ls-files backend)
+          upload docs/walkthrough-video.mp4 noor-store/docs/walkthrough-video.mp4
+          echo "$WANT_SHA" > /tmp/COMMIT
+          upload /tmp/COMMIT noor-store/COMMIT
+          upload status.json status.json
+          echo "uploaded $n files"
+
+      - name: Reload the web app
+        env:
+          PA_TOKEN: ${{ secrets.PYTHONANYWHERE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          curl -fsS -X POST "https://www.pythonanywhere.com/api/v0/user/$PA_USER/webapps/$PA_DOMAIN/reload/" \
+            -H "Authorization: Token $PA_TOKEN" -o /dev/null -w 'reload: %{http_code}\n'
+
+      - name: Check the live host is serving this commit
+        run: |
+          set -euo pipefail
+          want="${WANT_SHA:0:12}"
+          for i in $(seq 1 12); do
+            got=$(curl -sS "https://$PA_DOMAIN/health" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("commit",""))' 2>/dev/null || echo "")
+            if [ "$got" = "$want" ]; then echo "the live host reports $got"; exit 0; fi
+            echo "attempt $i: host reports '$got', waiting for $want"; sleep 10
+          done
+          echo "::error::The host still reports '$got' after the reload, so this deployment did not take effect."
+          exit 1

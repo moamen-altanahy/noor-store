@@ -67,14 +67,18 @@ drill result is recorded in `status.json` for this project; the copy is the only
 
 ## Deploying (the pipeline does it)
 
-CI deploys. On a push to `main`, after the tests pass, the `deploy` job uploads the app to the
-host through PythonAnywhere's API and reloads the web app, then asks the live site which commit it
-is running and fails unless it is the commit that was just built.
+CI deploys, in two workflows that say different things. `CI` runs the tests on every push and pull
+request and commits the status numbers; it answers "is the code good". `Deploy` runs after `CI`
+succeeds on `main` and answers "did a deploy happen": it uploads the app to the host through
+PythonAnywhere's API, reloads the web app, then asks the live site which commit it is running and
+fails unless it is the commit that was just built.
 
-It needs one repository secret, `PYTHONANYWHERE_API_TOKEN`, and two repository variables,
+`Deploy` needs one repository secret, `PYTHONANYWHERE_API_TOKEN`, and two repository variables,
 `PYTHONANYWHERE_USER` and `PYTHONANYWHERE_DOMAIN`. The token is on the host's Account page under
-"API token", or in a console as `$API_TOKEN`. Without the secret the job fails on purpose: a green
-run that deployed nothing would be worse than a red one.
+"API token", or in a console as `$API_TOKEN`. With the credentials missing the `deploy` job is
+skipped and the run says so in a notice, because "no deploy was attempted" is not "the tests
+failed" and the two should never look alike. If the job does start without the credentials it stops
+on the first step rather than let a green run claim a deploy that never happened.
 
 ## Deploying by hand (when the pipeline is unavailable)
 
