@@ -142,8 +142,19 @@ def money(value):
     return "{:,}".format(int(round(value)))
 
 
+def _status_tests():
+    """The suite's test count, read from the status.json the pipeline writes next to the app."""
+    path = os.path.join(BASE_DIR, "..", "status.json")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return int(json.load(fh)["tests"]["total"])
+    except Exception:  # noqa: BLE001 - no readable status file means the badge shows 0
+        return 0
+
+
 def register_routes(app):
     app.jinja_env.filters["money"] = money
+    app.jinja_env.globals["status_tests"] = _status_tests()
 
     @app.teardown_appcontext
     def close_db(_exc):
