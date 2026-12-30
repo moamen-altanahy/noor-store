@@ -12,7 +12,7 @@
 <body>
 {% if demo_mode %}
 <div id="demoBar" role="status">
-  <span>جلسة تجربة · <b>Demo store</b> — متجر تجريبي خاص بك، يتمسح بعد ساعتين. A demo store of your own, cleared after two hours.</span>
+  <span>جلسة تجربة · <b>Your own store</b> — متجر خاص بك للتجربة، يتمسح بعد ساعتين. Your own store to try, cleared after two hours.</span>
   <form method="post" action="{{ url_for('demo_restart') }}" style="display:inline"><button type="submit">إعادة · Reset</button></form>
   <a href="{{ url_for('demo_exit') }}">خروج · Exit</a>
 </div>
