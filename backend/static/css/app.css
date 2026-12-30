@@ -235,4 +235,13 @@ footer.foot{text-align:center;color:var(--muted);font-size:.78rem;padding:26px 0
   .inv-totals .row{min-width:0}
   .page-head{margin:14px 0 10px}
 }
+@media(max-width:700px){
+  /* the search row was wider than the phone: let it wrap and shrink instead of pushing the page */
+  .toolbar{display:grid;grid-template-columns:1fr;gap:10px}
+  .search{margin-inline-start:0;width:100%;display:flex;flex-wrap:wrap}
+  .search input{min-width:0;flex:1 1 160px}
+  .search select{flex:0 1 auto;max-width:100%}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+  .card h3,.card .name{font-size:.95rem}
+}
 @media(max-width:420px){ .kpis{grid-template-columns:1fr} }

@@ -37,7 +37,7 @@ def create(conn) -> int:
     with accounting.transaction(conn):
         cur = conn.execute(
             "INSERT INTO users (email, password_hash, store_name, created_at) VALUES (?, ?, ?, ?)",
-            (_email(), "!", "متجر زائر · Visitor store", datetime.now().isoformat(timespec="seconds")),
+            (_email(), "!", "متجر تجربة · Trial store", datetime.now().isoformat(timespec="seconds")),
         )
         user_id = cur.lastrowid
         seed_data.seed_store(conn, user_id)
