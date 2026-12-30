@@ -94,11 +94,11 @@ jobs:
           }
           # the app directory on the host is a copy of backend/, not a git checkout
           while IFS= read -r f; do
-            upload "$f" "noor-store/${f#backend/}"
+            upload "$f" "noor-store/backend/${f#backend/}"
           done < <(git ls-files backend)
-          upload docs/walkthrough-video.mp4 noor-store/docs/walkthrough-video.mp4
+          upload docs/walkthrough-video.mp4 noor-store/backend/docs/walkthrough-video.mp4
           echo "$WANT_SHA" > /tmp/COMMIT
-          upload /tmp/COMMIT noor-store/COMMIT
+          upload /tmp/COMMIT noor-store/backend/COMMIT
           upload status.json status.json
           echo "uploaded $n files"
 
