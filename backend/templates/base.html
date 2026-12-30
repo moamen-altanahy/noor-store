@@ -38,7 +38,7 @@ var root = host.attachShadow({mode:'open'});
 var css = ''
 +'*{box-sizing:border-box;font-family:inherit}'
 +'.pill{display:inline-flex;align-items:center;gap:6px;background:#0f766e;color:#fff;border:0;border-radius:999px;padding:7px 12px;font:600 12px/1 "Segoe UI",Tahoma,Arial,sans-serif;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.18);opacity:.92}'
-+'@media(max-width:480px){.pill{font-size:10.5px;padding:5px 9px;opacity:.85}}'
++'@media(max-width:480px){.pill{display:none}}'
 +'.pill:hover,.pill:focus-visible{opacity:1;outline:2px solid #fff;outline-offset:2px}'
 +'.pill .dot{width:6px;height:6px;border-radius:50%;background:#5eead4}'
 +'.wrap{position:fixed;inset:0;background:rgba(10,20,25,.45);display:none}'
