@@ -10,6 +10,20 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
 </head>
 <body>
+{% if demo_mode %}
+<div id="demoBar" role="status">
+  <span>جلسة تجربة · <b>Your own store</b> — متجر خاص بك للتجربة، يتمسح بعد ساعتين. Your own store to try, cleared after two hours.</span>
+  <form method="post" action="{{ url_for('demo_restart') }}" style="display:inline"><button type="submit">إعادة · Reset</button></form>
+  <a href="{{ url_for('demo_exit') }}">خروج · Exit</a>
+</div>
+<style>
+#demoBar{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;padding:8px 12px;
+  background:#3b2a00;color:#ffe6a8;font-size:13px;border-bottom:1px solid #6b4d00}
+#demoBar b{color:#fff}
+#demoBar button,#demoBar a{font:inherit;font-size:12px;padding:5px 10px;border-radius:999px;border:1px solid #8a6a12;
+  background:#4d3a05;color:#ffe6a8;text-decoration:none;cursor:pointer}
+</style>
+{% endif %}
 {% block body %}{% endblock %}
 {% block scripts %}{% endblock %}
 <style>body{padding-bottom:52px}</style>

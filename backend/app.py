@@ -21,6 +21,7 @@ import accounting
 import db as dbm
 import http_hardening as hardening
 import openapi
+import demo
 import seed as seed_data
 from ratelimit import rate_limit
 from security import hash_password, verify_password
@@ -201,6 +202,42 @@ def register_routes(app):
         )
 
     # ---- auth
+    @app.context_processor
+    def inject_demo_mode():
+        user = current_user()
+        return {"demo_mode": bool(user and demo.is_demo_email(user["email"]))}
+
+    @app.get("/demo")
+    def demo_start():
+        """One click from the portfolio: a real store, seeded, belonging to this visitor alone."""
+        conn = get_db()
+        demo.sweep(conn)
+        user_id = demo.create(conn)
+        session.clear()
+        session["user_id"] = user_id
+        return redirect(url_for("store"))
+
+    @app.post("/demo/restart")
+    def demo_restart():
+        user = current_user()
+        if not user or not demo.is_demo_email(user["email"]):
+            return jsonify({"error": "not a demo session"}), 403
+        conn = get_db()
+        user_id = demo.reset(conn, user["id"])
+        session.clear()
+        session["user_id"] = user_id
+        return redirect(url_for("store"))
+
+    @app.get("/demo/exit")
+    def demo_exit():
+        user = current_user()
+        if user and demo.is_demo_email(user["email"]):
+            conn = get_db()
+            with conn:
+                conn.execute("DELETE FROM users WHERE id = ?", (user["id"],))
+        session.clear()
+        return redirect(url_for("login"))
+
     @app.route("/login", methods=["GET", "POST"])
     @rate_limit("login", 10, 300)
     def login():
@@ -323,6 +360,9 @@ def register_routes(app):
         customer = parse_customer(payload.get("customer"))
         payment = parse_payment(payload.get("payment_method"))
         conn = get_db()
+        if demo.is_demo_email(user["email"]) and not demo.can_order(conn, user["id"]):
+            return jsonify({"error": "خلصت الطلبات المسموحة في جلسة التجربة، اضغط إعادة وابدأ من جديد",
+                            "code": "demo_limit"}), 429
         try:
             result = accounting.place_order(conn, user["id"], items, customer, payment)
         except accounting.OrderError as exc:
