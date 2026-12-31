@@ -1,0 +1,132 @@
+{
+  "slug": "noor-store",
+  "title": {
+    "en": "Noor Store: 92 orders and what the shop earned on them",
+    "ar": "متجر نور: 92 أوردر واللي المحل كسبه منهم"
+  },
+  "sub": {
+    "en": "Orders from the shop's own database, with the invoice raised for each one: value, delivery state, and the customers carrying it.",
+    "ar": "الأوردرات من داتابيز المحل نفسها، ومعاها الفاتورة اللي اتولّدت لكل واحد: القيمة وحالة التسليم والعملاء اللي شايلين الرقم."
+  },
+  "fact": "orders.csv",
+  "measure": "total",
+  "measure_label": {
+    "en": "order value, EGP",
+    "ar": "قيمة الأوردر، ج.م"
+  },
+  "date_key": "created_at",
+  "series_by": "date",
+  "series_label": {
+    "en": "order value by day",
+    "ar": "قيمة الأوردرات باليوم"
+  },
+  "bars": {
+    "dim": "customer_id",
+    "value": "total",
+    "top": 8,
+    "join": {
+      "file": "dim_customers.csv",
+      "on": "id",
+      "label": "name"
+    }
+  },
+  "bars_label": {
+    "en": "order value by customer",
+    "ar": "قيمة الأوردرات بالعميل"
+  },
+  "slices": {
+    "col": "status",
+    "value": "total"
+  },
+  "slices_label": {
+    "en": "delivered, shipped, cancelled",
+    "ar": "اتسلّم، اتشحن، اتلغى"
+  },
+  "kpis": [
+    {
+      "kind": "count",
+      "of": "id",
+      "label": {
+        "en": "orders",
+        "ar": "أوردر"
+      }
+    },
+    {
+      "kind": "sum",
+      "col": "total",
+      "label": {
+        "en": "order value, EGP",
+        "ar": "قيمة الأوردرات، ج.م"
+      }
+    },
+    {
+      "kind": "mean",
+      "col": "total",
+      "label": {
+        "en": "average order, EGP",
+        "ar": "متوسط الأوردر، ج.م"
+      }
+    },
+    {
+      "kind": "count",
+      "of": "customer_id",
+      "label": {
+        "en": "customers",
+        "ar": "عميل"
+      }
+    },
+    {
+      "kind": "sum",
+      "col": "vat",
+      "label": {
+        "en": "VAT, EGP",
+        "ar": "الضريبة، ج.م"
+      }
+    }
+  ],
+  "table": {
+    "cols": [
+      "created_at",
+      "number",
+      "status",
+      "customer_id",
+      "total"
+    ],
+    "sort": "created_at",
+    "n": 8,
+    "joins": {
+      "customer_id": {
+        "file": "dim_customers.csv",
+        "on": "id",
+        "label": "name"
+      }
+    },
+    "distinct_by": "number"
+  },
+  "labels": {
+    "created_at": {
+      "en": "date",
+      "ar": "التاريخ"
+    },
+    "number": {
+      "en": "order",
+      "ar": "الأوردر"
+    },
+    "status": {
+      "en": "status",
+      "ar": "الحالة"
+    },
+    "customer_id": {
+      "en": "customer",
+      "ar": "العميل"
+    },
+    "total": {
+      "en": "value, EGP",
+      "ar": "القيمة، ج.م"
+    }
+  },
+  "foot": {
+    "en": "",
+    "ar": ""
+  }
+}

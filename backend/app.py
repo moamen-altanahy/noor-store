@@ -11,6 +11,7 @@ import re
 import secrets
 from datetime import datetime
 from functools import wraps
+from pathlib import Path
 
 from flask import (
     Flask, abort, current_app, flash, g, jsonify, redirect, render_template, request,
@@ -294,6 +295,11 @@ def register_routes(app):
     def logout():
         session.clear()
         return redirect(url_for("login"))
+
+    @app.get("/dashboard")
+    def dashboard():
+        """The dashboard built from the star export: one self-contained file, no CDN."""
+        return (Path(__file__).resolve().parent.parent / "dashboard" / "dashboard.html").read_text(encoding="utf-8")
 
     # ---- storefront
     @app.get("/")
