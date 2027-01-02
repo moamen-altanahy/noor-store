@@ -128,5 +128,10 @@
   "foot": {
     "en": "",
     "ar": ""
+  },
+  "translations": {
+    "delivered": "تم التسليم",
+    "shipped": "تم الشحن",
+    "cancelled": "ملغي"
   }
 }
